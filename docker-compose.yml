@@ -1,44 +1,83 @@
-# Suivi affaire — tout tourne dans Docker.
+# Suivi affaire — le site, PostgreSQL et MySQL.
 #
-#   docker compose up -d --build           démarre le site sur http://<serveur>:8090
-#   docker compose run --rm --build apk    construit l'application Android (quelques secondes)
+#   docker compose up -d --build      démarre tout, le site sur http://localhost:8090
+#   docker compose down               arrête tout (les données restent dans les volumes)
 #
-# Les réglages (port, adresse du serveur pour l'APK) se mettent dans un fichier « .env » :
-# voir « .env.exemple ».
+# Les mots de passe ci-dessous sont des valeurs de développement.
+# Pour les changer, et pour régler le compte admin : le fichier « .env » (modèle : « .env.exemple »).
 
 services:
   # Le site : PHP + Apache.
   web:
     build: .
     image: suivi-affaire:latest
-    container_name: suivi-affaire
     restart: unless-stopped
     ports:
-      # port du serveur : port du conteneur. 8090 par défaut (8080 est déjà pris par idem-web).
       - "${SUIVI_PORT:-8090}:80"
-    volumes:
-      # La base SQLite : les affaires et les avancements survivent aux mises à jour.
-      - donnees:/var/www/donnees
-      # L'APK construit par le service « apk » : le site le propose au téléchargement.
-      - apk:/var/www/html/apk:ro
-
-  # La fabrique de l'APK. Elle ne démarre pas avec « up » : on la lance à la demande.
-  apk:
-    profiles: ["apk"]
-    build: ./apk
-    image: suivi-affaire-apk:latest
     environment:
-      # L'adresse que l'application ouvrira, ex. http://192.168.70.13:8090.
-      # Vide : l'application la demande au premier lancement.
-      ADRESSE_SERVEUR: "${ADRESSE_SERVEUR:-}"
-      VERSION: "${VERSION:-1.0.0}"
-      ID_APPLICATION: "${ID_APPLICATION:-com.eitc.suiviaffaire}"
+      # Le compte admin créé au démarrage : à régler dans le fichier « .env » (voir « .env.exemple »).
+      ADMIN_PSEUDO: ${ADMIN_PSEUDO:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # Depuis le PHP, les bases se joignent par le nom de leur service : « postgres » et « mysql ».
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-suivi_affaire}
+      POSTGRES_USER: ${POSTGRES_USER:-suivi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-suivi}
+      MYSQL_HOST: mysql
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-suivi_affaire}
+      MYSQL_USER: ${MYSQL_USER:-suivi}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-suivi}
     volumes:
-      - apk:/sortie
-      # La clé de signature. À garder : sans elle, une nouvelle version ne s'installe plus par-dessus l'ancienne.
-      - cle-apk:/cle
+      # Les images de fond déposées depuis la page de profil.
+      - fonds:/var/www/fonds
+      # Les sessions : sans ce volume, chaque reconstruction du conteneur déconnecte tout le monde.
+      - sessions:/var/www/sessions
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-suivi_affaire}
+      POSTGRES_USER: ${POSTGRES_USER:-suivi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-suivi}
+    ports:
+      # Accessible depuis ce PC uniquement (DBeaver, psql...), sur 5433 : 5432 est pris par idem-web.
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-suivi_affaire}
+      MYSQL_USER: ${MYSQL_USER:-suivi}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-suivi}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+    ports:
+      # Accessible depuis ce PC uniquement, sur 3307 pour ne pas gêner un autre MySQL.
+      - "127.0.0.1:${MYSQL_PORT:-3307}:3306"
+    volumes:
+      - mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
 
 volumes:
-  donnees:
-  apk:
-  cle-apk:
+  postgres:
+  mysql:
+  fonds:
+  sessions:

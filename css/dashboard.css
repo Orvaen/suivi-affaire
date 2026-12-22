@@ -1,0 +1,1107 @@
+/* Tableau de bord — trois volets comme une messagerie : mes affaires, la liste, la lecture. */
+
+*,
+::after,
+::before {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+:root {
+    --bleu: #0f6cbd;
+    --bleu-survol: #115ea3;
+    --bleu-clair: #cfe4fa;
+    --fond: #f5f5f5;
+    --survol: #ebebeb;
+    --trait: #e0e0e0;
+    --texte: #242424;
+    --discret: #616161;
+}
+
+html,
+body {
+    height: 100%;
+}
+
+body {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    font-family: "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--texte);
+
+    /* Le fond : la façade graphite, visible autour et entre les volets. */
+    background: #1c2530 url("Façade graphite aux courbes sculpturales.png") center / cover no-repeat fixed;
+}
+
+h2,
+h3,
+p {
+    margin: 0;
+}
+
+button,
+input {
+    font: inherit;
+    color: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+svg {
+    width: 20px;
+    height: 20px;
+    flex: none;
+}
+
+small {
+    font-size: 0.85em;
+    font-weight: 400;
+    color: var(--discret);
+}
+
+.discret {
+    color: var(--discret);
+    font-size: 12px;
+}
+
+.vide {
+    padding: 2rem 1rem;
+    text-align: center;
+    font-size: 14px;
+}
+
+:focus-visible {
+    outline: 2px solid var(--bleu);
+    outline-offset: 1px;
+}
+
+::selection {
+    background: var(--bleu-clair);
+}
+
+/* ----- La barre bleue du haut ----- */
+
+.entete {
+    display: grid;
+    grid-template-columns: 1fr minmax(0, 32rem) 1fr;
+    align-items: center;
+    gap: 1rem;
+    height: 48px;
+    padding: 0 1rem;
+    background: var(--bleu);
+    color: #fff;
+}
+
+.marque {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.recherche {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 32px;
+    padding: 0 0.75rem;
+    background: rgb(255 255 255 / 85%);
+    border-radius: 4px;
+    color: #0c3b5e;
+}
+
+.recherche:focus-within {
+    background: #fff;
+}
+
+.recherche input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--texte);
+}
+
+.compte {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+}
+
+/* Le nom et la pastille : un lien vers la page de profil. */
+.profil {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 2px 4px 2px 8px;
+    border-radius: 4px;
+}
+
+.profil:hover {
+    background: rgb(255 255 255 / 15%);
+}
+
+.identite {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    line-height: 1.2;
+}
+
+.identite span {
+    font-size: 12px;
+    opacity: 0.85;
+}
+
+.pastille {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #fff;
+    color: var(--bleu);
+    font-weight: 600;
+}
+
+.deconnexion {
+    height: 32px;
+    padding: 0 0.75rem;
+    background: transparent;
+    border: 1px solid rgb(255 255 255 / 60%);
+    border-radius: 4px;
+    color: #fff;
+}
+
+.deconnexion:hover {
+    background: rgb(255 255 255 / 15%);
+}
+
+/* Les messages en haut de la page : erreur en rouge, réussite en vert, simple information en bleu. */
+.message,
+.message-erreur {
+    margin: 14px 14px 0;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid;
+    border-radius: 4px;
+}
+
+.message-erreur {
+    background: #fdf3f4;
+    border-color: #eeacb2;
+    color: #b10e1c;
+}
+
+.message-ok {
+    background: #f1faf1;
+    border-color: #9fd89f;
+    color: #0e700e;
+}
+
+.message-info {
+    background: #ebf3fc;
+    border-color: #b4d6fa;
+    color: #0f548c;
+}
+
+/* ----- Les trois volets ----- */
+
+.volets {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    --largeur-affaires: 300px;
+    --largeur-liste: 440px;
+    grid-template-columns: var(--largeur-affaires) 14px var(--largeur-liste) 14px minmax(0, 1fr);
+    padding: 14px;
+}
+
+/* Les poignées entre les volets : un trait bleu apparaît au survol, on tire pour redimensionner. */
+.poignee {
+    position: relative;
+    cursor: col-resize;
+    touch-action: none;
+}
+
+.poignee::after {
+    content: "";
+    position: absolute;
+    inset: 8px 5px;
+    border-radius: 2px;
+    background: transparent;
+    transition: background 0.15s;
+}
+
+.poignee:hover::after,
+.poignee:focus-visible::after,
+.poignee.active::after {
+    background: #fff;
+}
+
+.poignee:focus-visible {
+    outline: none;
+}
+
+.volet {
+    min-height: 0;
+    overflow-y: auto;
+}
+
+/* Volet 1 : les affaires du compte. */
+.affaires {
+    padding: 12px;
+}
+
+.bouton-principal {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: 36px;
+    background: var(--bleu);
+    border-radius: 4px;
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.bouton-principal:hover {
+    background: var(--bleu-survol);
+}
+
+.affaires h2 {
+    margin-top: 12px;
+    padding: 6px 8px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.affaires > .discret {
+    padding: 0 8px;
+}
+
+.affaire {
+    display: grid;
+    gap: 1px;
+    padding: 6px 8px;
+    border-radius: 4px;
+}
+
+.affaire strong {
+    font-weight: 600;
+}
+
+.affaire:hover {
+    background: var(--survol);
+}
+
+.affaire.choisi {
+    background: var(--bleu-clair);
+}
+
+/* Les volets : des cartes blanches posées sur l'image. */
+.volet {
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
+}
+
+.affaires {
+    background: #f5f5f5;
+}
+
+/* L'en-tête de la liste et les badges des familles restent collés en haut quand la liste défile. */
+.liste-tete {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #fff;
+}
+
+.liste-tete > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 12px 16px;
+    background: #fff;
+    border-bottom: 1px solid var(--trait);
+}
+
+.liste h2 {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.total {
+    font-weight: 600;
+    color: var(--bleu);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.total small {
+    color: inherit;
+}
+
+.liste ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.element {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1px 12px;
+    width: 100%;
+    padding: 10px 16px;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--trait);
+    border-left: 3px solid transparent;
+    text-align: left;
+}
+
+.element strong,
+.element .sous-titre {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.element strong {
+    font-weight: 600;
+}
+
+.element .montant {
+    color: var(--bleu);
+    font-variant-numeric: tabular-nums;
+}
+
+.element .sous-titre {
+    grid-column: 1 / -1;
+    color: var(--discret);
+}
+
+.element:hover {
+    background: var(--fond);
+}
+
+.element.choisi {
+    background: var(--bleu-clair);
+    border-left-color: var(--bleu);
+}
+
+/* Volet 3 : la lecture. */
+.lecture article > header {
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid var(--trait);
+}
+
+.sur-titre {
+    font-size: 12px;
+    color: var(--discret);
+}
+
+.lecture article > header h2 {
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.etiquettes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.etiquettes:empty {
+    display: none;
+}
+
+.etiquettes span {
+    padding: 2px 8px;
+    background: var(--fond);
+    border-radius: 4px;
+    font-size: 12px;
+}
+
+.etiquettes em {
+    font-style: normal;
+    color: var(--discret);
+}
+
+.lecture article > .tuiles,
+.lecture section {
+    margin: 16px 24px 0;
+}
+
+.lecture section:last-child,
+.lecture article > .tuiles:last-child {
+    margin-bottom: 24px;
+}
+
+.lecture h3 {
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.accueil {
+    display: grid;
+    place-content: center;
+    gap: 0.5rem;
+    height: 100%;
+    max-width: 32rem;
+    margin: auto;
+    padding: 24px;
+    text-align: center;
+    color: var(--discret);
+}
+
+.accueil h2 {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--texte);
+}
+
+/* Les chiffres en tuiles. */
+.tuiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 8px;
+}
+
+.tuile {
+    display: grid;
+    gap: 2px;
+    padding: 10px 12px;
+    background: var(--fond);
+    border: 1px solid transparent;
+    border-radius: 4px;
+}
+
+.tuile span {
+    font-size: 12px;
+    color: var(--discret);
+}
+
+.tuile strong {
+    font-size: 18px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.tuile.forte {
+    background: #ebf3fc;
+    border-color: var(--bleu-clair);
+}
+
+.tuile.forte strong {
+    color: var(--bleu);
+}
+
+/* Les tableaux. */
+.table-container {
+    overflow-x: auto;
+    border: 1px solid var(--trait);
+    border-radius: 4px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+th,
+td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--trait);
+    text-align: left;
+    vertical-align: top;
+    white-space: nowrap;
+}
+
+tr:last-child > th,
+tr:last-child > td {
+    border-bottom: 0;
+}
+
+th {
+    font-weight: 600;
+    color: var(--discret);
+}
+
+thead th {
+    background: var(--fond);
+}
+
+.nombre {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+tbody tr:hover {
+    background: var(--fond);
+}
+
+details > summary {
+    color: var(--bleu);
+    cursor: pointer;
+}
+
+details[open] > summary {
+    margin-bottom: 8px;
+}
+
+/* ----- Écrans étroits : les volets passent l'un sous l'autre ----- */
+
+@media (max-width: 1000px) {
+    body {
+        height: auto;
+        min-height: 100%;
+    }
+
+    .entete {
+        grid-template-columns: auto 1fr auto;
+    }
+
+    .identite {
+        display: none;
+    }
+
+    .volets {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+
+    .poignee {
+        display: none;
+    }
+
+    .liste {
+        max-height: 60vh;
+    }
+}
+
+/* ----- Les listes d'éléments (lignes d'un groupe, articles d'une ligne) : une carte par élément ----- */
+
+.cartes {
+    display: grid;
+    gap: 8px;
+}
+
+.ligne {
+    padding: 12px 14px;
+    background: #fff;
+    border: 1px solid var(--trait);
+    border-left: 3px solid var(--bleu);
+    border-radius: 4px;
+}
+
+.ligne:hover {
+    border-color: #c7c7c7;
+    border-left-color: var(--bleu);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 10%);
+}
+
+/* En tête : le titre à gauche, le total à droite, les étiquettes dessous. */
+.ligne-tete {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 2px 12px;
+}
+
+.ligne-tete strong {
+    font-size: 15px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.ligne-tete .montant {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--bleu);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.ligne-tete .etiquettes {
+    grid-column: 1 / -1;
+    margin-top: 6px;
+}
+
+/* Les chiffres : des colonnes de même largeur, donc alignées d'une carte à l'autre. */
+.chiffres {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 8px 12px;
+    margin: 12px 0 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--trait);
+}
+
+.chiffres dt {
+    font-size: 12px;
+    color: var(--discret);
+}
+
+.chiffres dd {
+    margin: 0;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.chiffres .zero dd {
+    font-weight: 400;
+    color: #b3b3b3;
+}
+
+/* Les sous-listes à déplier (les articles d'une ligne). */
+.ligne > details {
+    margin-top: 10px;
+}
+
+.ligne > details > summary {
+    font-weight: 600;
+}
+
+.ligne > details small {
+    color: inherit;
+}
+
+.ligne .ligne {
+    background: var(--fond);
+    border-left-color: #8a8a8a;
+}
+
+.ligne .ligne .etiquettes span {
+    background: #fff;
+}
+
+/* ----- Les types de ligne : tuyauterie en bleu, équipement en vert canard, le reste en gris ----- */
+
+.ligne {
+    --type: #8a8a8a;
+    border-left-color: var(--type);
+}
+
+.ligne:hover {
+    border-left-color: var(--type);
+}
+
+.type-ligne-tuyauterie {
+    --type: #0f6cbd;
+}
+
+.type-equipement {
+    --type: #038387;
+}
+
+/* La pastille du type, à côté du nom de la ligne. */
+.ligne-tete .type {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--type);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    vertical-align: 2px;
+}
+
+/* Les boutons pour ne voir qu'un type. */
+.filtre-type {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 4px;
+}
+
+.filtre-type button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    background: #fff;
+    border: 1px solid #d1d1d1;
+    border-radius: 999px;
+}
+
+.filtre-type button:hover {
+    background: var(--fond);
+}
+
+.filtre-type button.choisi {
+    background: var(--bleu-clair);
+    border-color: var(--bleu);
+    font-weight: 600;
+}
+
+.filtre-type i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--type, #8a8a8a);
+}
+
+/* ----- Les badges des familles (CLA, BAE, BTE…) au-dessus de la liste des groupes ----- */
+
+.familles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 16px;
+    background: #fff;
+    border-bottom: 1px solid var(--trait);
+}
+
+.familles button {
+    height: 28px;
+    padding: 0 10px;
+    background: #fff;
+    border: 1px solid #d1d1d1;
+    border-radius: 999px;
+}
+
+.familles button:hover {
+    background: var(--fond);
+}
+
+.familles button.choisi {
+    background: var(--bleu);
+    border-color: var(--bleu);
+    color: #fff;
+    font-weight: 600;
+}
+
+.familles button.choisi small {
+    color: inherit;
+}
+
+/* Le badge de la famille sur chaque groupe de la liste. */
+.element .famille {
+    display: inline-block;
+    padding: 0 8px;
+    background: var(--fond);
+    border: 1px solid var(--trait);
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--discret);
+}
+
+.element.choisi .famille {
+    background: #fff;
+}
+
+/* ----- L'avancement ----- */
+
+/* La barre : un fond gris, la partie faite en bleu, en vert quand c'est fini. */
+.barre-avancement {
+    display: block;
+    height: 6px;
+    background: #e0e0e0;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.barre-avancement i {
+    display: block;
+    height: 100%;
+    background: var(--bleu);
+    border-radius: 999px;
+    transition: width 0.3s;
+}
+
+.barre-avancement.finie i {
+    background: #107c10;
+}
+
+.barre-avancement.grande {
+    height: 10px;
+}
+
+/* Dans l'en-tête de la liste : l'avancement de toute l'affaire, sur toute la largeur. */
+.avancement-liste {
+    flex-basis: 100%;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--discret);
+}
+
+.avancement-liste strong {
+    font-size: 14px;
+    color: var(--texte);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Sur chaque groupe de la liste : son badge, sa petite barre, son pourcentage. */
+.element .sous-titre {
+    display: grid;
+    grid-template-columns: auto minmax(40px, 1fr) 44px;
+    align-items: center;
+    gap: 10px;
+    margin-top: 4px;
+    overflow: visible;
+}
+
+.element .fait {
+    text-align: right;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.element.choisi .barre-avancement {
+    background: #fff;
+}
+
+.liste li.fixe .sous-titre {
+    display: block;
+}
+
+/* Dans la fiche d'un groupe : la saisie de son avancement. */
+.avancement,
+.avancement-affaire {
+    padding: 16px 20px;
+    background: #fff;
+    border: 1px solid var(--trait);
+    border-top: 3px solid var(--bleu);
+    border-radius: 6px;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+}
+
+.avancement {
+    --couleur: var(--bleu);     /* bleu en cours, vert quand le groupe est fini */
+    border-top-color: var(--couleur);
+}
+
+.avancement.finie {
+    --couleur: #107c10;
+}
+
+.avancement-tete {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.avancement-tete h3 {
+    margin: 0;
+}
+
+/* Le pourcentage en grand, puis le curseur. */
+.avancement .saisie {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 20px;
+    margin: 6px 0 12px;
+}
+
+.grand-pourcent {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    color: var(--couleur);
+}
+
+.grand-pourcent input {
+    width: 3.2ch;
+    box-sizing: content-box;
+    padding: 0 4px;
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 4px 4px 0 0;
+    color: inherit;
+    font-size: 40px;
+    font-weight: 600;
+    line-height: 1.1;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+
+.grand-pourcent input::-webkit-inner-spin-button,
+.grand-pourcent input::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+}
+
+.grand-pourcent input:hover {
+    background: var(--fond);
+}
+
+.grand-pourcent input:focus {
+    outline: 0;
+    background: var(--fond);
+    border-bottom-color: var(--couleur);
+}
+
+.grand-pourcent span {
+    font-size: 22px;
+    font-weight: 600;
+}
+
+/* Le curseur : une barre épaisse, remplie jusqu'à la valeur, avec une poignée ronde. */
+.avancement input[type="range"] {
+    width: 100%;
+    height: 24px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.avancement input[type="range"]::-webkit-slider-runnable-track {
+    height: 12px;
+    border-radius: 999px;
+    background: linear-gradient(to right, var(--couleur) var(--fait), #e0e0e0 var(--fait));
+}
+
+.avancement input[type="range"]::-moz-range-track {
+    height: 12px;
+    border-radius: 999px;
+    background: #e0e0e0;
+}
+
+.avancement input[type="range"]::-moz-range-progress {
+    height: 12px;
+    border-radius: 999px;
+    background: var(--couleur);
+}
+
+.avancement input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 24px;
+    height: 24px;
+    margin-top: -6px;
+    background: #fff;
+    border: 3px solid var(--couleur);
+    border-radius: 50%;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
+    transition: transform 0.1s;
+}
+
+.avancement input[type="range"]::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    background: #fff;
+    border: 3px solid var(--couleur);
+    border-radius: 50%;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
+}
+
+.avancement input[type="range"]:hover::-webkit-slider-thumb,
+.avancement input[type="range"]:active::-webkit-slider-thumb {
+    transform: scale(1.15);
+}
+
+.avancement input[type="range"]:focus-visible {
+    outline: 2px solid var(--couleur);
+    outline-offset: 4px;
+    border-radius: 999px;
+}
+
+/* En bas : les raccourcis collés les uns aux autres, et le montant réalisé à droite. */
+.avancement-pied {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 20px;
+}
+
+.avancement-pied p {
+    font-size: 13px;
+}
+
+.avancement-pied b {
+    color: var(--texte);
+}
+
+.raccourcis {
+    display: inline-flex;
+    border: 1px solid #d1d1d1;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.raccourcis button {
+    height: 30px;
+    padding: 0 14px;
+    background: #fff;
+    border: 0;
+    border-left: 1px solid #d1d1d1;
+    font-variant-numeric: tabular-nums;
+}
+
+.raccourcis button:first-child {
+    border-left: 0;
+}
+
+.raccourcis button:hover {
+    background: var(--fond);
+}
+
+.raccourcis button.choisi {
+    background: var(--couleur);
+    color: #fff;
+    font-weight: 600;
+}
+
+.etat {
+    font-size: 12px;
+    color: var(--discret);
+}
+
+.etat.ok {
+    color: #0e700e;
+}
+
+.etat.erreur {
+    color: #b10e1c;
+}
+
+/* Dans la vue d'ensemble : le résumé de l'affaire. */
+.avancement-affaire .resume {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 8px;
+}
+
+.avancement-affaire strong {
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--bleu);
+    font-variant-numeric: tabular-nums;
+}

@@ -1,134 +1,303 @@
 <?php
-/**
- * COUCHE DE DONNÉES — le seul fichier qui parle à SQLite.
- *
- * Le reste de l'application appelle ces fonctions et ne connaît ni les tables ni le SQL.
- * La base est un simple fichier, « suivi-affaire.db », rangé dans le dossier des données
- * (un volume Docker : il survit aux redémarrages et aux mises à jour du conteneur).
- *
- *   affaires     une ligne par affaire importée, avec le texte de son fichier JSON
- *   avancements  le pourcentage saisi pour chaque ligne d'une affaire
- *   historique   l'avancement de l'affaire à la fin de chaque jour, pour la courbe
- */
+// La connexion à PostgreSQL. Les réglages viennent des variables d'environnement (docker-compose.yml).
 
 function base(): PDO
 {
     static $pdo = null;
-    if ($pdo !== null) return $pdo;
 
-    $dossier = getenv('DOSSIER_DONNEES') ?: __DIR__ . '/../donnees';
-    if (!is_dir($dossier)) mkdir($dossier, 0775, true);
+    if ($pdo === null) {
+        $pdo = new PDO(
+            sprintf(
+                "pgsql:host=%s;dbname=%s",
+                getenv("POSTGRES_HOST") ?: "localhost",
+                getenv("POSTGRES_DB") ?: "suivi_affaire"
+            ),
+            getenv("POSTGRES_USER") ?: "suivi",
+            getenv("POSTGRES_PASSWORD") ?: "suivi",
+            [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            ]
+        );
+    }
 
-    $pdo = new PDO('sqlite:' . $dossier . '/suivi-affaire.db');
-    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
-    // Si deux personnes enregistrent en même temps, la seconde attend au lieu d'échouer.
-    $pdo->exec('PRAGMA busy_timeout = 5000');
-    $pdo->exec('
-        CREATE TABLE IF NOT EXISTS affaires (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            reference TEXT NOT NULL,
-            titre TEXT NOT NULL,
-            contenu TEXT NOT NULL,
-            importe_le TEXT NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS avancements (
-            affaire_id INTEGER NOT NULL,
-            ligne_id TEXT NOT NULL,
-            pourcent REAL NOT NULL,
-            PRIMARY KEY (affaire_id, ligne_id)
-        );
-        CREATE TABLE IF NOT EXISTS historique (
-            affaire_id INTEGER NOT NULL,
-            jour TEXT NOT NULL,
-            pourcent REAL NOT NULL,
-            PRIMARY KEY (affaire_id, jour)
-        );
-    ');
     return $pdo;
 }
 
-/** Toutes les affaires, la plus récente d'abord : [id, reference, titre, contenu, importe_le]. */
-function listerAffaires(): array
+// Cherche un utilisateur et son rôle. Renvoie null si le pseudo n'existe pas.
+function trouverUtilisateur(string $pseudo): ?array
 {
-    return base()->query('SELECT * FROM affaires ORDER BY importe_le DESC, id DESC')->fetchAll();
-}
+    $requete = base()->prepare(
+        "SELECT users.id, users.pseudo, users.mot_de_passe, roles.nom AS role
+         FROM users
+         JOIN roles ON roles.id = users.role_id
+         WHERE users.pseudo = :pseudo"
+    );
+    $requete->execute(["pseudo" => $pseudo]);
 
-/** Une affaire, ou null si elle n'existe pas (ou plus). */
-function chargerAffaire(int $id): ?array
-{
-    $requete = base()->prepare('SELECT * FROM affaires WHERE id = ?');
-    $requete->execute([$id]);
     return $requete->fetch() ?: null;
 }
 
-/**
- * Enregistre un fichier importé et renvoie l'identifiant de l'affaire.
- *
- * Si une affaire porte déjà la même référence, son fichier est remplacé (nouvelle révision
- * du chiffrage) et les avancements déjà saisis sont gardés : les lignes ont le même « id ».
- */
-function enregistrerImport(string $texte, array $affaire): int
+// ----- Les affaires importées, rangées par compte -----
+
+// Enregistre le contenu d'un fichier JSON pour un utilisateur.
+// Renvoie [identifiant de l'affaire, ce qui s'est passé] :
+//   « creee »      une nouvelle affaire
+//   « remplacee »  ce compte avait déjà cette référence, avec un autre contenu (nouvelle révision)
+//   « identique »  ce compte avait déjà exactement ce fichier : rien n'est modifié
+function enregistrerAffaire(int $userId, string $fichier, array $data): array
 {
-    $maintenant = date('Y-m-d H:i:s');
+    $infos = is_array($data["affaire"] ?? null) ? $data["affaire"] : [];
+    $texte = fn($valeur) => is_scalar($valeur) ? trim((string) $valeur) : "";
 
-    if ($affaire['reference'] !== '') {
-        $requete = base()->prepare('SELECT id FROM affaires WHERE reference = ?');
-        $requete->execute([$affaire['reference']]);
-        $id = $requete->fetchColumn();
+    $valeurs = [
+        "user_id" => $userId,
+        "reference" => $texte($infos["reference"] ?? ""),
+        "nom" => $texte($infos["nom"] ?? "") ?: pathinfo($fichier, PATHINFO_FILENAME),
+        "client" => $texte($infos["client"] ?? ""),
+        "fichier" => $fichier,
+        "contenu" => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+    ];
 
-        if ($id !== false) {
-            base()->prepare('UPDATE affaires SET titre = ?, contenu = ?, importe_le = ? WHERE id = ?')
-                ->execute([$affaire['titre'], $texte, $maintenant, $id]);
-            return (int) $id;
+    if ($valeurs["reference"] !== "") {
+        $requete = base()->prepare("SELECT id, contenu FROM affaires WHERE user_id = :user_id AND reference = :reference");
+        $requete->execute(["user_id" => $userId, "reference" => $valeurs["reference"]]);
+        $existante = $requete->fetch();
+
+        if ($existante !== false) {
+            // Même contenu, quel que soit l'ordre d'écriture : on ne touche à rien.
+            if (json_decode($existante["contenu"], true) == $data) {
+                return [(int) $existante["id"], "identique"];
+            }
+
+            base()
+                ->prepare(
+                    "UPDATE affaires
+                     SET nom = :nom, client = :client, fichier = :fichier, contenu = :contenu, importe_le = now()
+                     WHERE user_id = :user_id AND reference = :reference"
+                )
+                ->execute($valeurs);
+
+            return [(int) $existante["id"], "remplacee"];
         }
     }
 
-    base()->prepare('INSERT INTO affaires (reference, titre, contenu, importe_le) VALUES (?, ?, ?, ?)')
-        ->execute([$affaire['reference'], $affaire['titre'], $texte, $maintenant]);
-    return (int) base()->lastInsertId();
+    $requete = base()->prepare(
+        "INSERT INTO affaires (user_id, reference, nom, client, fichier, contenu)
+         VALUES (:user_id, :reference, :nom, :client, :fichier, :contenu)
+         RETURNING id"
+    );
+    $requete->execute($valeurs);
+
+    return [(int) $requete->fetchColumn(), "creee"];
 }
 
-/** Les avancements saisis d'une affaire : [idLigne => pourcentage]. */
-function chargerAvancements(int $idAffaire): array
+// Les affaires d'un utilisateur, la plus récente d'abord (sans leur contenu, pour rester léger).
+function listerAffaires(int $userId): array
 {
-    $requete = base()->prepare('SELECT ligne_id, pourcent FROM avancements WHERE affaire_id = ?');
-    $requete->execute([$idAffaire]);
+    $requete = base()->prepare(
+        "SELECT id, reference, nom, client, importe_le
+         FROM affaires
+         WHERE user_id = :user_id
+         ORDER BY importe_le DESC, id DESC"
+    );
+    $requete->execute(["user_id" => $userId]);
 
-    $avancements = [];
-    foreach ($requete as $rangee) {
-        $avancements[$rangee['ligne_id']] = (float) $rangee['pourcent'];
-    }
-    return $avancements;
-}
-
-/** Enregistre (ou remplace) l'avancement d'une ligne. */
-function enregistrerAvancement(int $idAffaire, string $idLigne, float $pourcent): void
-{
-    base()->prepare('INSERT OR REPLACE INTO avancements (affaire_id, ligne_id, pourcent) VALUES (?, ?, ?)')
-        ->execute([$idAffaire, $idLigne, $pourcent]);
-}
-
-/** Note l'avancement de l'affaire pour aujourd'hui (une seule valeur par jour : la dernière). */
-function noterHistorique(int $idAffaire, float $pourcent): void
-{
-    base()->prepare('INSERT OR REPLACE INTO historique (affaire_id, jour, pourcent) VALUES (?, ?, ?)')
-        ->execute([$idAffaire, date('Y-m-d'), $pourcent]);
-}
-
-/** L'avancement de l'affaire jour après jour : [[jour, pourcent], …], du plus ancien au plus récent. */
-function chargerHistorique(int $idAffaire): array
-{
-    $requete = base()->prepare('SELECT jour, pourcent FROM historique WHERE affaire_id = ? ORDER BY jour');
-    $requete->execute([$idAffaire]);
     return $requete->fetchAll();
 }
 
-/** Efface une affaire : son fichier, ses avancements et son historique. */
-function supprimerAffaire(int $idAffaire): void
+// Une affaire avec son contenu, ou null si elle n'existe pas ou appartient à un autre compte.
+function chargerAffaire(int $userId, int $id): ?array
 {
-    foreach (['avancements', 'historique'] as $table) {
-        base()->prepare("DELETE FROM $table WHERE affaire_id = ?")->execute([$idAffaire]);
+    $requete = base()->prepare("SELECT * FROM affaires WHERE id = :id AND user_id = :user_id");
+    $requete->execute(["id" => $id, "user_id" => $userId]);
+
+    return $requete->fetch() ?: null;
+}
+
+// ----- Le profil : prénom, nom et fond d'écran de chaque compte -----
+
+// Le dossier (un volume Docker) où sont rangées les images de fond déposées par les utilisateurs.
+function dossierDesFonds(): string
+{
+    return getenv("DOSSIER_FONDS") ?: "/var/www/fonds";
+}
+
+// Un compte complet avec son rôle, ou null s'il n'existe plus.
+function chargerUtilisateur(int $id): ?array
+{
+    $requete = base()->prepare(
+        "SELECT users.id, users.pseudo, users.prenom, users.nom,
+                users.fond_type, users.fond_couleur, users.fond_image, roles.nom AS role
+         FROM users
+         JOIN roles ON roles.id = users.role_id
+         WHERE users.id = :id"
+    );
+    $requete->execute(["id" => $id]);
+
+    return $requete->fetch() ?: null;
+}
+
+// Change le prénom et le nom. L'identifiant (pseudo) n'est jamais touché.
+function modifierIdentite(int $id, string $prenom, string $nom): void
+{
+    base()
+        ->prepare("UPDATE users SET prenom = :prenom, nom = :nom WHERE id = :id")
+        ->execute(["prenom" => $prenom, "nom" => $nom, "id" => $id]);
+}
+
+// Change le fond : $type vaut « defaut », « couleur » ou « image ».
+function modifierFond(int $id, string $type, string $couleur, string $image): void
+{
+    base()
+        ->prepare("UPDATE users SET fond_type = :type, fond_couleur = :couleur, fond_image = :image WHERE id = :id")
+        ->execute(["type" => $type, "couleur" => $couleur, "image" => $image, "id" => $id]);
+}
+
+// Le nom affiché : « Prénom Nom » s'ils sont remplis, sinon l'identifiant.
+function nomAffiche(?array $utilisateur, string $pseudo): string
+{
+    $nom = trim(($utilisateur["prenom"] ?? "") . " " . ($utilisateur["nom"] ?? ""));
+
+    return $nom !== "" ? $nom : $pseudo;
+}
+
+// Les initiales de la pastille : « RE » pour Rayan El…, sinon la première lettre de l'identifiant.
+function initiales(?array $utilisateur, string $pseudo): string
+{
+    $lettres = mb_substr($utilisateur["prenom"] ?? "", 0, 1) . mb_substr($utilisateur["nom"] ?? "", 0, 1);
+
+    return mb_strtoupper($lettres !== "" ? $lettres : mb_substr($pseudo, 0, 1));
+}
+
+// L'adresse de l'image de fond déposée par l'utilisateur, ou "" s'il n'en a pas.
+// Le « ?v=… » change à chaque nouvelle image : le navigateur ne garde pas l'ancienne.
+function adresseDuFond(?array $utilisateur): string
+{
+    $image = $utilisateur["fond_image"] ?? "";
+    $chemin = dossierDesFonds() . "/" . basename($image);
+
+    return $image !== "" && is_file($chemin) ? "fond.php?v=" . filemtime($chemin) : "";
+}
+
+// L'attribut « style » à mettre sur <body> pour appliquer le fond choisi. Vide : l'image par défaut du CSS.
+function styleDuFond(?array $utilisateur): string
+{
+    $type = $utilisateur["fond_type"] ?? "defaut";
+
+    if ($type === "couleur") {
+        return ' style="background: ' . htmlspecialchars($utilisateur["fond_couleur"]) . '"';
     }
-    base()->prepare('DELETE FROM affaires WHERE id = ?')->execute([$idAffaire]);
+
+    if ($type === "image" && adresseDuFond($utilisateur) !== "") {
+        return ' style="background-image: url(\'' . htmlspecialchars(adresseDuFond($utilisateur)) . '\')"';
+    }
+
+    return "";
+}
+
+// ----- Le contenu d'une affaire et l'avancement de ses groupes -----
+
+// Sépare le contenu d'une affaire en deux : sa liste principale (les groupes), et tout le reste (la vue d'ensemble).
+// Renvoie [nom de la liste, groupes, reste].
+function decouper(array $data): array
+{
+    if (array_is_list($data)) {
+        return ["éléments", $data, []];
+    }
+
+    // « groupes » en priorité, sinon la première clé qui contient une liste.
+    $cles = array_merge(["groupes"], array_keys($data));
+
+    foreach ($cles as $cle) {
+        $valeur = $data[$cle] ?? null;
+
+        if (is_array($valeur) && !empty($valeur) && array_is_list($valeur) && is_array($valeur[0])) {
+            unset($data[$cle]);
+            return [(string) $cle, $valeur, $data];
+        }
+    }
+
+    return ["", [], $data];
+}
+
+// L'identifiant d'un groupe : son « id » dans le fichier, sinon son rang.
+// Il ne change pas d'une révision à l'autre : l'avancement saisi est gardé quand on réimporte.
+function idDuGroupe($groupe, int $rang): string
+{
+    $id = is_array($groupe) ? ($groupe["id"] ?? "") : "";
+
+    return is_string($id) && $id !== "" ? $id : "rang-" . $rang;
+}
+
+// PRIX D'UN GROUPE — la base de tous les pourcentages d'avancement.
+//
+// C'est le PRIX du groupe + son MONTAGE : les champs « total » et « montage » de l'export,
+// la même règle que dans l'ancienne version de l'application.
+// Exemple : 38 323,06 € de prix + 11 263,22 € de montage = 49 586,28 €.
+//
+// Si la base change un jour, c'est la seule fonction à modifier (et les textes affichés qui la citent).
+function prixDuGroupe($groupe): float
+{
+    $nombre = fn($valeur) => is_int($valeur) || is_float($valeur) ? (float) $valeur : 0.0;
+
+    return is_array($groupe) ? $nombre($groupe["total"] ?? null) + $nombre($groupe["montage"] ?? null) : 0.0;
+}
+
+// Les avancements saisis pour une affaire : [identifiant du groupe => pourcentage].
+function chargerAvancements(int $affaireId): array
+{
+    $requete = base()->prepare("SELECT groupe_id, pourcent FROM avancements WHERE affaire_id = :id");
+    $requete->execute(["id" => $affaireId]);
+
+    return array_map("floatval", $requete->fetchAll(PDO::FETCH_KEY_PAIR));
+}
+
+// Enregistre l'avancement (de 0 à 100) d'un groupe.
+function enregistrerAvancement(int $affaireId, string $groupeId, float $pourcent): void
+{
+    base()
+        ->prepare(
+            "INSERT INTO avancements (affaire_id, groupe_id, pourcent)
+             VALUES (:affaire_id, :groupe_id, :pourcent)
+             ON CONFLICT (affaire_id, groupe_id)
+             DO UPDATE SET pourcent = EXCLUDED.pourcent, modifie_le = now()"
+        )
+        ->execute(["affaire_id" => $affaireId, "groupe_id" => $groupeId, "pourcent" => $pourcent]);
+}
+
+// LE CALCUL DE L'AVANCEMENT de l'affaire — une seule règle, en euros :
+//
+//   réalisé d'un groupe = prix du groupe × son avancement
+//   pourcentage         = total réalisé ÷ total des prix
+//
+// Exemple avec deux groupes :
+//   groupe A : 9 000 € à 100 %  → 9 000 € réalisés
+//   groupe B : 1 000 € à   0 %  →     0 € réalisé
+//   total    : 9 000 € réalisés ÷ 10 000 € = 90 %
+//
+// Renvoie [pourcent, réalisé en euros, total des prix en euros].
+function avancementGlobal(array $groupes, array $avancements): array
+{
+    $prix = 0.0;
+    $realise = 0.0;
+    $sommeDesPourcentages = 0.0;
+
+    foreach ($groupes as $rang => $groupe) {
+        $avancement = (float) ($avancements[idDuGroupe($groupe, $rang)] ?? 0);
+
+        $prix += prixDuGroupe($groupe);
+        $realise += prixDuGroupe($groupe) * $avancement / 100;
+        $sommeDesPourcentages += $avancement;
+    }
+
+    // Cas rare : aucun groupe n'a de prix. On ne peut pas diviser par zéro,
+    // donc tous les groupes comptent pareil (moyenne simple).
+    if ($prix == 0) {
+        $pourcent = count($groupes) > 0 ? $sommeDesPourcentages / count($groupes) : 0.0;
+    } else {
+        $pourcent = $realise / $prix * 100;
+    }
+
+    return [$pourcent, $realise, $prix];
 }
