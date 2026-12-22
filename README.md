@@ -2,7 +2,7 @@
 
 Application mobile de suivi d'avancement des affaires de tuyauterie, développée pour Idem-eau (site d'Orgon).
 
-Elle charge l'export JSON d'un chiffrage, puis permet de saisir sur le terrain l'avancement de chaque ligne. L'avancement des groupes, des familles et de l'affaire entière est calculé automatiquement, pondéré par le prix.
+Elle charge l'export JSON d'un chiffrage, puis permet de saisir sur le terrain l'avancement de chaque ligne. L'avancement des groupes, des familles et de l'affaire entière est calculé automatiquement, pondéré par le prix et le montage.
 
 ## Sommaire
 
@@ -25,7 +25,7 @@ Elle charge l'export JSON d'un chiffrage, puis permet de saisir sur le terrain l
 
 - **Import d'une affaire** depuis un fichier `.json` exporté du chiffrage.
 - **Saisie de l'avancement** ligne par ligne : case à cocher (0 % / 100 %) ou pourcentage libre.
-- **Avancement pondéré par le prix** pour chaque groupe, chaque famille (CLA, BAE, BTE…) et l'affaire entière.
+- **Avancement pondéré par le prix + le montage** pour chaque groupe, chaque famille (CLA, BAE, BTE…) et l'affaire entière.
 - **Part de chaque ligne** dans son groupe, affichée directement dans la liste.
 - **Recherche** par nom de groupe ou par repère, et **filtre par famille**.
 - **Détail des chiffres** : total, fourniture, préfa, montage, supportage, heures de montage, poids, pouces.
@@ -167,7 +167,7 @@ L'application existe aussi en version web. Le dépôt fournit de quoi la faire t
 docker compose up -d --build
 ```
 
-L'application est ensuite disponible sur `http://<adresse-du-serveur>:8080`.
+L'application est ensuite disponible sur `http://<adresse-du-serveur>:8090`.
 
 | Commande | Effet |
 | --- | --- |
@@ -178,7 +178,7 @@ L'application est ensuite disponible sur `http://<adresse-du-serveur>:8080`.
 
 ### À savoir
 
-- **Port** : le conteneur écoute sur le port `8080`. Pour l'exposer sur un autre port du serveur, modifier le premier nombre de `ports` dans `docker-compose.yml` (par exemple `"3000:8080"`).
+- **Port** : l'application est exposée sur le port `8090` du serveur (le `8080` est déjà utilisé par idem-web). Pour en choisir un autre, lancer par exemple `SUIVI_PORT=9000 docker compose up -d`.
 - **Données** : la version web enregistre l'affaire et les avancements dans le navigateur de chaque utilisateur (`localStorage`). Le conteneur ne stocke rien : aucun volume ni base de données à prévoir, mais les données ne sont pas partagées entre deux postes.
 - **Redémarrage** : le conteneur redémarre seul après un redémarrage du serveur (`restart: unless-stopped`).
 - **État** : un contrôle de santé interroge l'application toutes les 30 secondes ; `docker ps` affiche `healthy` quand elle répond.
@@ -217,15 +217,15 @@ Le détail de la lecture du fichier est documenté dans [docs/traiter-json.md](d
 
 ## Calcul de l'avancement
 
-L'avancement est une **moyenne pondérée par le prix** : une ligne à 10 000 € pèse deux fois plus qu'une ligne à 5 000 €.
+Chaque ligne compte pour son **prix + son montage** (champs `total` et `montage` de l'export) : une ligne qui vaut 10 000 € pèse deux fois plus qu'une ligne à 5 000 €.
 
 ```
-avancement du groupe = somme(avancement de la ligne × prix de la ligne) ÷ prix du groupe
+avancement = somme((prix + montage) de la ligne × son avancement) ÷ somme des (prix + montage)
 ```
 
 Exemple : une ligne à 9 000 € terminée (100 %) et une ligne à 1 000 € non commencée (0 %) donnent un groupe à 90 %, et non 50 %.
 
-La même règle s'applique à chaque niveau : les lignes dans le groupe, les groupes dans la famille, les groupes dans l'affaire. Si aucun prix n'est connu, l'application utilise une moyenne simple.
+La même règle s'applique à chaque niveau : on prend les lignes du groupe, de la famille ou de toute l'affaire. Si aucune ligne n'a de prix, l'application utilise une moyenne simple. Le calcul est dans `src/suivi/calcul.ts` et le choix du prix dans `src/suivi/affaire.ts` (`prixDeLaLigne`).
 
 ## Données et confidentialité
 
@@ -248,7 +248,12 @@ suivi-affaire/
     ├── app/            Écrans (Expo Router)
     │   ├── _layout.tsx     Navigation et thème
     │   └── index.tsx       Écran de suivi
+    ├── suivi/          Logique du suivi, sans affichage
+    │   ├── affaire.ts      Lecture du fichier JSON → Affaire, Groupes, Lignes
+    │   ├── calcul.ts       Calcul des pourcentages d'avancement
+    │   └── format.ts       Mise en forme des nombres
     ├── components/     Composants réutilisables
+    │   └── suivi/          Morceaux de l'écran : groupe, barre, case, fenêtres
     ├── constants/      Thème : couleurs, espacements, polices
     ├── db/             Accès aux données
     │   ├── suivi.ts        SQLite (Android / iOS)

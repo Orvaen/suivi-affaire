@@ -5,5 +5,7 @@ services:
     container_name: suivi-affaire
     restart: unless-stopped
     ports:
-      # port du serveur : port du conteneur. Changer le premier s'il est déjà pris.
-      - "8080:8080"
+      # port du serveur : port du conteneur.
+      # 8090 par défaut (8080 est déjà pris par idem-web). Pour en choisir un autre :
+      #   SUIVI_PORT=9000 docker compose up -d
+      - "${SUIVI_PORT:-8090}:8080"

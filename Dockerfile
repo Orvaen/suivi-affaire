@@ -1,6 +1,6 @@
 # Version web de Suivi affaire, servie par le serveur de production d'Expo.
 #
-#   docker compose up -d --build      puis ouvrir http://<serveur>:8080
+#   docker compose up -d --build      puis ouvrir http://<serveur>:8090
 #
 # L'application Android n'est pas concernée : elle se construit avec EAS (voir README).
 
