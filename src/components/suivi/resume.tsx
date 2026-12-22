@@ -1,17 +1,17 @@
-/** L'avancement de toute l'affaire : le grand pourcentage, la barre, les compteurs, et deux liens. */
+/** L'avancement de toute l'affaire : anneau, compteurs et détails à la demande. */
 import { Pressable, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { type Affaire, NOM_DU_PRIX } from '@/suivi/affaire';
+import { type Affaire } from '@/suivi/affaire';
 import { calculer, estTermine } from '@/suivi/calcul';
-import { euros, pourcentage } from '@/suivi/format';
 
-import { Barre, ListeChiffres } from './elements';
+import { ListeChiffres } from './elements';
+import { Camembert, LegendeAvancement } from './camembert';
 import { Explication } from './explication';
 import type { Partage } from './partage';
-import { chiffre, marge, petit } from './styles';
+import { marge, petit } from './styles';
 
 export function Resume({ affaire, partage }: { affaire: Affaire; partage: Partage }) {
     const theme = useTheme();
@@ -38,15 +38,19 @@ export function Resume({ affaire, partage }: { affaire: Affaire; partage: Partag
             <ThemedText themeColor="textSecondary" style={{ fontSize: 11, lineHeight: 14, fontWeight: 700, letterSpacing: 1.4 }}>
                 AVANCEMENT DE L&apos;AFFAIRE
             </ThemedText>
-            <ThemedText style={[chiffre, { fontSize: 44, lineHeight: 48, fontWeight: 700 }]}>
-                {pourcentage(bilan.pourcent)}
-            </ThemedText>
-            <Barre pourcent={bilan.pourcent} epaisseur={8} />
+            <Pressable onPress={() => partage.basculer('explication')} accessibilityRole="button"
+                accessibilityState={{ expanded: explicationOuverte }}
+                accessibilityLabel={`Affaire, ${bilan.pourcent.toFixed(2)} % terminé, voir le calcul`}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+                <Camembert pourcent={bilan.pourcent} taille={136} />
+                <View style={{ flex: 1, gap: 8 }}>
+                    <LegendeAvancement pourcent={bilan.pourcent} />
+                    <ThemedText themeColor="textSecondary" style={petit}>Sur toute l’affaire</ThemedText>
+                    <ThemedText style={lien}>{explicationOuverte ? 'Masquer le calcul' : 'Comment c’est calculé ?'}</ThemedText>
+                </View>
+            </Pressable>
 
             <View style={{ gap: Spacing.half, paddingTop: Spacing.half }}>
-                <ThemedText themeColor="textSecondary" style={[petit, chiffre]}>
-                    {euros(bilan.realise)} réalisés sur {euros(bilan.prix)} {NOM_DU_PRIX}
-                </ThemedText>
                 <ThemedText themeColor="textSecondary" style={petit}>
                     Groupes : {termines} terminé{termines > 1 ? 's' : ''} · {enCours} en cours · {aFaire} à faire
                 </ThemedText>
@@ -54,15 +58,6 @@ export function Resume({ affaire, partage }: { affaire: Affaire; partage: Partag
 
             {/* Deux liens repliés par défaut : l'explication du calcul et les chiffres de l'affaire */}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.one, paddingTop: Spacing.one }}>
-                <Pressable
-                    onPress={() => partage.basculer('explication')}
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: explicationOuverte }}
-                    hitSlop={8}
-                >
-                    <ThemedText style={lien}>{explicationOuverte ? 'Masquer le calcul' : 'Comment c’est calculé ?'}</ThemedText>
-                </Pressable>
-
                 {affaire.chiffres.length > 0 && (
                     <Pressable
                         onPress={() => partage.basculer('chiffres/affaire')}

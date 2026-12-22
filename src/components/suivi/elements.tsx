@@ -115,7 +115,6 @@ export function ChampAvancement({ valeur, onChange }: { valeur: number; onChange
                     fontVariant: ['tabular-nums'],
                     fontSize: 14,
                     fontWeight: 600,
-                    outline: 'none',
                 }}
             />
             <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 13 }}>%</ThemedText>

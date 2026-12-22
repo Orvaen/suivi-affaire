@@ -8,7 +8,8 @@ import type { Groupe, Ligne } from '@/suivi/affaire';
 import { calculer, estTermine } from '@/suivi/calcul';
 import { euros, pourcentage } from '@/suivi/format';
 
-import { Barre, Case, ChampAvancement, ListeChiffres } from './elements';
+import { Case, ChampAvancement, ListeChiffres } from './elements';
+import { Camembert, LegendeAvancement } from './camembert';
 import { ExplicationGroupe } from './explication';
 import type { Partage } from './partage';
 import { chiffre, petit, titreColonne } from './styles';
@@ -33,19 +34,14 @@ export function CarteGroupe({ groupe, prixAffaire, partage }: { groupe: Groupe; 
                 style={({ pressed }) => ({ gap: 6, paddingVertical: 14, opacity: pressed ? 0.6 : 1 })}
             >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three }}>
-                    <ThemedText numberOfLines={1} style={{ flex: 1, fontSize: 15, lineHeight: 20, fontWeight: 600 }}>
-                        {groupe.nom}
-                    </ThemedText>
-                    <ThemedText style={[chiffre, { fontSize: 15, lineHeight: 20, fontWeight: 600 }, estTermine(bilan.pourcent) && { color: theme.success }]}>
-                        {pourcentage(bilan.pourcent)}
-                    </ThemedText>
-                </View>
-                <Barre pourcent={bilan.pourcent} epaisseur={4} />
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.three }}>
-                    <ThemedText themeColor="textSecondary" style={petit}>
-                        {lignesTerminees}/{groupe.lignes.length} ligne{groupe.lignes.length > 1 ? 's' : ''} terminée{lignesTerminees > 1 ? 's' : ''} · {ouvert ? 'replier' : 'voir'}
-                    </ThemedText>
-                    <ThemedText themeColor="textSecondary" style={[petit, chiffre]}>{euros(bilan.prix)}</ThemedText>
+                    <Camembert pourcent={bilan.pourcent} taille={88} />
+                    <View style={{ flex: 1, gap: 4 }}>
+                        <ThemedText style={{ fontSize: 15, lineHeight: 20, fontWeight: 700 }}>{groupe.nom}</ThemedText>
+                        <LegendeAvancement pourcent={bilan.pourcent} />
+                        <ThemedText themeColor="textSecondary" style={petit}>
+                            {lignesTerminees}/{groupe.lignes.length} lignes terminées · {ouvert ? 'Replier' : 'Voir les lignes'}
+                        </ThemedText>
+                    </View>
                 </View>
             </Pressable>
 
@@ -54,7 +50,7 @@ export function CarteGroupe({ groupe, prixAffaire, partage }: { groupe: Groupe; 
                     {/* Part du groupe dans l'affaire, et deux liens repliés par défaut : le calcul et les chiffres */}
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.three, rowGap: Spacing.one, paddingHorizontal: 14, paddingVertical: 10 }}>
                         <ThemedText themeColor="textSecondary" style={[petit, chiffre, { flexGrow: 1 }]}>
-                            Ce groupe pèse {pourcentage(prixAffaire > 0 ? (bilan.prix / prixAffaire) * 100 : 0)} de l&apos;affaire
+                            {prixAffaire === 0 ? 'Toutes les lignes de l’affaire comptent autant.' : `Ce groupe représente ${pourcentage(bilan.prix / prixAffaire * 100)} de la valeur de l’affaire`}
                         </ThemedText>
                         <Pressable
                             onPress={() => basculer(`calcul/${groupe.id}`)}
@@ -100,7 +96,8 @@ export function CarteGroupe({ groupe, prixAffaire, partage }: { groupe: Groupe; 
                             key={ligne.id}
                             ligne={ligne}
                             // Part de la ligne dans le groupe : son prix ÷ le prix du groupe.
-                            part={bilan.prix > 0 ? (ligne.prix / bilan.prix) * 100 : 100 / groupe.lignes.length}
+                            part={bilan.prix !== 0 ? (ligne.prix / bilan.prix) * 100 : 100 / groupe.lignes.length}
+                            prixGroupe={bilan.prix}
                             partage={partage}
                         />
                     ))}
@@ -111,7 +108,7 @@ export function CarteGroupe({ groupe, prixAffaire, partage }: { groupe: Groupe; 
 }
 
 /** Une ligne du groupe : case à cocher, texte, champ de pourcentage. Un appui sur le texte ouvre sa fiche. */
-function RangeeLigne({ ligne, part, partage }: { ligne: Ligne; part: number; partage: Partage }) {
+function RangeeLigne({ ligne, part, prixGroupe, partage }: { ligne: Ligne; part: number; prixGroupe: number; partage: Partage }) {
     const theme = useTheme();
     const { avancements, changerAvancement, ouverts, basculer, idEnregistre } = partage;
 
@@ -121,43 +118,51 @@ function RangeeLigne({ ligne, part, partage }: { ligne: Ligne; part: number; par
 
     return (
         <View style={{ borderTopWidth: 1, borderTopColor: theme.border }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
-                {/* Un appui sur la case bascule entre 100 % et 0 % */}
-                <Case pourcent={pourcent} onPress={() => changerAvancement(ligne.id, estTermine(pourcent) ? 0 : 100)} />
-
+            <View style={{ paddingHorizontal: 14, paddingVertical: 12, gap: 10 }}>
                 <Pressable
                     onPress={() => basculer(`fiche/${ligne.id}`)}
                     accessibilityRole="button"
                     accessibilityState={{ expanded: ficheOuverte }}
-                    style={{ flex: 1 }}
+                    accessibilityLabel={`${ligne.repere || ligne.nom}, ${pourcentage(pourcent)} terminée, voir le détail`}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
                 >
-                    <ThemedText numberOfLines={1} style={{ fontSize: 14, lineHeight: 19, fontWeight: 500 }}>
-                        {ligne.repere !== '' ? ligne.repere : ligne.nom}
-                    </ThemedText>
-                    <ThemedText
-                        numberOfLines={1}
-                        style={[petit, chiffre, { color: vientDEtreEnregistree ? theme.success : theme.textSecondary }]}
-                        accessibilityLiveRegion="polite"
-                    >
-                        {vientDEtreEnregistree
-                            ? 'Enregistré'
-                            : [euros(ligne.prix), `pèse ${pourcentage(part)} du groupe`, ligne.resume].filter((texte) => texte !== '').join(' · ')}
-                    </ThemedText>
+                    <Camembert pourcent={pourcent} taille={76} />
+                    <View style={{ flex: 1, gap: 3 }}>
+                        <ThemedText style={{ fontSize: 14, lineHeight: 19, fontWeight: 600 }}>
+                            {ligne.repere || ligne.nom}
+                        </ThemedText>
+                        <ThemedText style={[petit, { color: theme.success }]}>{pourcentage(pourcent)} de cette ligne terminé</ThemedText>
+                        <ThemedText themeColor="textSecondary" style={petit}>
+                            Travail fait sur le groupe grâce à cette ligne : {pourcentage(part * pourcent / 100)}
+                        </ThemedText>
+                        <ThemedText style={[petit, { color: theme.accent }]}>
+                            {ficheOuverte ? 'Masquer le détail' : 'Pourquoi ce chiffre ?'}
+                        </ThemedText>
+                    </View>
                 </Pressable>
-
-                <ChampAvancement valeur={pourcent} onChange={(valeur) => changerAvancement(ligne.id, valeur)} />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <Case pourcent={pourcent} onPress={() => changerAvancement(ligne.id, estTermine(pourcent) ? 0 : 100)} />
+                    <View style={{ flex: 1 }}>
+                        <ThemedText style={petit}>Combien as-tu terminé ?</ThemedText>
+                        {vientDEtreEnregistree && <ThemedText accessibilityLiveRegion="polite" style={[petit, { color: theme.success }]}>Enregistré</ThemedText>}
+                    </View>
+                    <ChampAvancement valeur={pourcent} onChange={(valeur) => changerAvancement(ligne.id, valeur)} />
+                </View>
             </View>
 
-            {/* Fiche de la ligne */}
             {ficheOuverte && (
-                <View style={{ paddingLeft: 14 + 22 + 12, paddingRight: 14, paddingBottom: 12 }}>
-                    <ThemedText themeColor="textSecondary" style={[petit, chiffre, { paddingBottom: Spacing.one }]}>
-                        {ligne.repere !== '' ? `${ligne.nom} · ` : ''}
-                        Cette ligne pèse {pourcentage(part)} du groupe
-                    </ThemedText>
-                    <ThemedText themeColor="textSecondary" style={[petit, chiffre, { paddingBottom: Spacing.one }]}>
-                        Fait : {euros(ligne.prix)} × {pourcentage(pourcent)} = {euros((ligne.prix * pourcent) / 100)} réalisés
-                    </ThemedText>
+                <View style={{ paddingHorizontal: 14, paddingBottom: 12, gap: 8 }}>
+                    <View style={{ borderRadius: 10, padding: 12, backgroundColor: theme.background, gap: 6 }}>
+                        <ThemedText style={{ fontWeight: 700, fontSize: 14 }}>Pourquoi ces deux pourcentages ?</ThemedText>
+                        <ThemedText style={petit}>Si tu termines toute cette ligne et rien d’autre, le groupe sera terminé à {pourcentage(part)}.</ThemedText>
+                        <ThemedText style={petit}>Tu as terminé {pourcentage(pourcent)} de la ligne. Rien que cette ligne représente donc {pourcentage(part * pourcent / 100)} du groupe terminé.</ThemedText>
+                        <ThemedText themeColor="textSecondary" style={[petit, chiffre]}>
+                            {prixGroupe === 0
+                                ? 'Sans prix total, toutes les lignes comptent autant.'
+                                : `Valeur de cette ligne : ${euros(ligne.prix)} ÷ valeur du groupe : ${euros(prixGroupe)} × 100 = ${pourcentage(part)}.`}
+                        </ThemedText>
+                        <ThemedText themeColor="textSecondary" style={petit}>La valeur utilisée est le total du chiffrage + le montage, pour donner plus d’importance au montage.</ThemedText>
+                    </View>
                     <ListeChiffres chiffres={ligne.chiffres} />
 
                     {ligne.articles.map((article, rang) => (
