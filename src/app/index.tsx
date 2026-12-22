@@ -10,7 +10,7 @@ import {
 } from '@/db/suivi';
 import { useTheme } from '@/hooks/use-theme';
 import * as DocumentPicker from "expo-document-picker";
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { type ComponentRef, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -323,6 +323,10 @@ function Suivi() {
     const [confirmeId, setConfirmeId] = useState<string | null>(null);
     const minuterie = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+    // Bouton « remonter en haut » : visible seulement après avoir défilé un peu.
+    const defilement = useRef<ComponentRef<typeof ScrollView>>(null);
+    const [remonterVisible, setRemonterVisible] = useState(false);
+
     // Fenêtre de confirmation avant de supprimer l'affaire.
     const [suppressionOuverte, setSuppressionOuverte] = useState(false);
 
@@ -498,7 +502,17 @@ function Suivi() {
 
     return (
         <ThemedView style={{ flex: 1 }}>
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.six }}>
+            <ScrollView
+                ref={defilement}
+                keyboardShouldPersistTaps="handled"
+                scrollEventThrottle={32}
+                onScroll={(evenement) => {
+                    // Le bouton apparaît dès qu'on a défilé un peu, et disparaît une fois revenu en haut.
+                    const visible = evenement.nativeEvent.contentOffset.y > 160;
+                    if (visible !== remonterVisible) setRemonterVisible(visible);
+                }}
+                contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.six + 48 }}
+            >
                 <View style={{ width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' }}>
                     {/* En-tête : marque, nom de l'affaire et import */}
                     <View style={[marge, { gap: Spacing.two, paddingTop: insets.top + Spacing.three, paddingBottom: Spacing.four }]}>
@@ -817,6 +831,42 @@ function Suivi() {
                     )}
                 </View>
             </ScrollView>
+
+            {/* Bouton flottant pour remonter en haut de la liste */}
+            {remonterVisible && (
+                <Pressable
+                    onPress={() => defilement.current?.scrollTo({ y: 0, animated: true })}
+                    accessibilityRole="button"
+                    accessibilityLabel="Remonter en haut"
+                    hitSlop={8}
+                    style={({ pressed }) => ({
+                        position: 'absolute',
+                        right: 20,
+                        bottom: insets.bottom + 20,
+                        width: 48,
+                        height: 48,
+                        borderRadius: 24,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        backgroundColor: theme.accent,
+                        opacity: pressed ? 0.75 : 1,
+                        boxShadow: '0 4px 12px rgba(8, 20, 30, 0.25)',
+                    })}
+                >
+                    {/* Flèche vers le haut : deux bords d'un carré tourné de 45° */}
+                    <View
+                        style={{
+                            width: 13,
+                            height: 13,
+                            marginTop: 6,
+                            borderTopWidth: 2.5,
+                            borderLeftWidth: 2.5,
+                            borderColor: theme.background,
+                            transform: [{ rotate: '45deg' }],
+                        }}
+                    />
+                </Pressable>
+            )}
 
             {/* Fenêtre de confirmation de la suppression */}
             <Modal
