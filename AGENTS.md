@@ -1,41 +1,22 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+Application web PHP de suivi d'avancement des affaires (Idem-eau, Orgon). Voir README.md.
 
-## Expo has changed — do not trust your training data
+## Règles
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+- **PHP simple** : pas de framework, pas de Composer, pas de Node, pas d'étape de build. Le code doit rester lisible par quelqu'un qui apprend.
+- **Noms et commentaires en français**, comme le reste du code. Chaque fichier commence par un commentaire qui dit à quoi il sert.
+- `public/` est le seul dossier visible depuis le navigateur ; la logique est dans `src/`.
+- Un seul endroit pour chaque chose : le calcul dans `src/calcul.php`, le SQL dans `src/base.php`, la lecture du JSON dans `src/affaire.php`. Le JavaScript ne calcule rien, il affiche ce que le serveur renvoie.
+- Tout texte venant d'un fichier importé passe par `e()` avant d'être écrit dans le HTML ; tout SQL utilise des requêtes préparées.
+- Les exports de chiffrage contiennent des prix et des noms de clients : ne jamais en ajouter au dépôt.
+- Tout tourne dans Docker (`docker compose`). Sur ce poste, le moteur Docker est celui d'Orvaen, pas Docker Desktop.
+- `apk/` : application Android minimale (une classe Java, une WebView), construite sans Gradle. Ne pas y ajouter de dépendance.
 
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
-
-## Commands
-
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+## Commandes
 
 ```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+php tests/calcul.php                    # tests (à lancer avant de dire qu'une tâche est finie)
+php -l <fichier>                        # vérifier la syntaxe d'un fichier
+php -S localhost:8000 -t public         # lancer le site sans Docker
+docker compose up -d --build            # lancer le site dans Docker (port 8090)
+docker compose run --rm --build apk     # construire l'APK
 ```
-
-Run lint and typecheck before declaring any task done.
-
-## Navigation & Routing
-
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
-
-## Building with EAS
-
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
-
-## Rules
-
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md

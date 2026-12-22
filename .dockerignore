@@ -1,24 +1,14 @@
-# Réinstallé ou régénéré dans l'image
-node_modules
-dist
-web-build
-.expo
-
-# Projets natifs générés, inutiles pour la version web
-android
-ios
-
-# Outils et fichiers locaux
+# Le site n'a besoin que de public/, src/ et tests/.
 .git
 .gitignore
+.gitattributes
 .vscode
 .claude
-*.apk
-*.aab
-npm-debug.*
-.env*.local
-
-# Docker lui-même
+.env*
+apk
+donnees
+*.md
+LICENSE
 Dockerfile
 docker-compose.yml
 .dockerignore

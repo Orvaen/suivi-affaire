@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- L'identifiant final de l'application est donné à la construction (ID_APPLICATION). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.suivi">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- usesCleartextTraffic : le site interne est en http://, pas en https://. -->
+    <application
+        android:label="Suivi affaire"
+        android:icon="@mipmap/ic_launcher"
+        android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar"
+        android:usesCleartextTraffic="true">
+
+        <!-- configChanges : tourner le téléphone ne recharge pas la page. -->
+        <activity
+            android:name="app.suivi.MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

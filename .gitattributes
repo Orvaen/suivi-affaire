@@ -1,0 +1,2 @@
+# Les scripts lancés dans Docker doivent garder des fins de ligne Unix, même sous Windows.
+*.sh text eol=lf

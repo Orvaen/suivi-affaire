@@ -1,0 +1,437 @@
+/*
+ * FEUILLE DE STYLE — une seule pour toute l'application.
+ *
+ *   1. Couleurs (thème clair uniquement)
+ *   2. Cadre du classeur : bandeau, outils, pied
+ *   3. La grille (le tableau façon tableur)
+ *   4. La synthèse : tuiles et graphiques
+ *   5. Fenêtres et messages
+ */
+
+/* ---------- 1. Couleurs ---------- */
+
+/* « color-scheme: light » : la page reste claire même si l'appareil est réglé en sombre. */
+:root {
+    color-scheme: light;
+    --vert: #217346;          /* bandeau, sélection, onglet actif */
+    --fond: #ffffff;          /* les cases */
+    --plan: #f3f3f3;          /* autour des cases : en-têtes, outils, pied */
+    --grille: #e1e1e1;        /* les traits du quadrillage */
+    --texte: #191919;
+    --texte-2: #666666;
+    --famille: #e4ede7;       /* fond d'une rangée de famille */
+    --groupe: #f6f6f6;        /* fond d'une rangée de groupe */
+    --serie: #257de0;         /* graphiques : le réalisé */
+    --reste: #c2c2c2;         /* graphiques : le reste à faire */
+    --piste: #e7e7e7;         /* graphiques : le fond d'une barre de 100 % */
+    --barre: rgba(37, 125, 224, 0.2);   /* barre de données dans une case */
+    --erreur: #c62828;
+    --bon: #0aac23;           /* terminé */
+    --barre-bon: rgba(10, 172, 35, 0.22);
+    /* Une couleur par famille, toujours dans cet ordre. */
+    --serie-1: #257de0;
+    --serie-2: #f47230;
+    --serie-3: #00b894;
+    --serie-4: #f2a600;
+    --serie-5: #ee7fac;
+    --serie-6: #008a17;
+    --serie-7: #6a4ce2;
+    --serie-8: #ec4647;
+}
+
+/* ---------- 2. Cadre du classeur ---------- */
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+body {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--texte);
+    background: var(--plan);
+}
+
+.bandeau {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 8px 12px;
+    color: #fff;
+    background: var(--vert);
+}
+.maison img { display: block; border-radius: 6px; }
+.bandeau-titre { flex: 1 1 160px; min-width: 0; }
+.bandeau-titre h1 { margin: 0; font-size: 17px; font-weight: 600; }
+.bandeau-titre p { margin: 0; font-size: 12px; opacity: 0.85; }
+.boutons { display: flex; flex-wrap: wrap; gap: 8px; }
+.import { display: inline-flex; margin: 0; }
+
+.bouton {
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
+    padding: 0 12px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--texte);
+    text-decoration: none;
+    background: var(--fond);
+    border: 1px solid var(--grille);
+    border-radius: 4px;
+    cursor: pointer;
+}
+.bouton:hover { filter: brightness(0.96); }
+.bouton.plein { color: #fff; background: var(--vert); border-color: var(--vert); font-weight: 600; }
+.bouton.danger { color: #fff; background: var(--erreur); border-color: var(--erreur); }
+.bouton.discret { background: transparent; border-color: transparent; color: var(--texte-2); text-decoration: underline; }
+/* Dans le bandeau vert, les boutons sont blancs sur vert. */
+.bandeau .bouton { color: #fff; background: transparent; border-color: rgba(255, 255, 255, 0.55); }
+.bandeau .bouton.plein { color: var(--vert); background: #fff; border-color: #fff; }
+:focus-visible { outline: 2px solid var(--serie); outline-offset: 1px; }
+
+.outils {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--grille);
+}
+.outils input[type="search"], .outils select {
+    min-height: 34px;
+    padding: 0 8px;
+    font: inherit;
+    color: var(--texte);
+    background: var(--fond);
+    border: 1px solid var(--grille);
+    border-radius: 4px;
+}
+.outils input[type="search"] { flex: 1 1 200px; min-width: 0; }
+
+/* Les boutons 1 2 3 4 : jusqu'à quel niveau la feuille est dépliée. */
+.niveaux { display: inline-flex; }
+.niveaux button {
+    min-width: 34px;
+    min-height: 34px;
+    font: inherit;
+    color: var(--texte);
+    background: var(--fond);
+    border: 1px solid var(--grille);
+    cursor: pointer;
+}
+.niveaux button + button { border-left: 0; }
+.niveaux button:first-child { border-radius: 4px 0 0 4px; }
+.niveaux button:last-child { border-radius: 0 4px 4px 0; }
+.niveaux button.actif { color: #fff; background: var(--vert); border-color: var(--vert); }
+
+.feuille { flex: 1; min-height: 0; overflow: auto; background: var(--fond); }
+
+.pied {
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+    padding: 0 12px 0 0;
+    font-size: 12px;
+    color: var(--texte-2);
+    border-top: 1px solid var(--grille);
+}
+.onglets { display: flex; flex: none; }
+.onglets a, .onglets span {
+    display: flex;
+    align-items: center;
+    min-height: 34px;
+    padding: 0 14px;
+    color: var(--texte-2);
+    text-decoration: none;
+    border-right: 1px solid var(--grille);
+}
+.onglets span.grise { opacity: 0.45; cursor: not-allowed; }
+.onglets a.actif { color: var(--vert); font-weight: 600; background: var(--fond); box-shadow: inset 0 -3px var(--vert); }
+#resume { flex: 1; min-width: 0; align-self: center; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#etat { flex: none; align-self: center; }
+#etat.erreur { color: var(--erreur); font-weight: 600; }
+
+/* ---------- 3. La grille ---------- */
+
+.grille {
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+.grille th, .grille td {
+    height: 30px;
+    padding: 2px 8px;
+    white-space: nowrap;
+    border-right: 1px solid var(--grille);
+    border-bottom: 1px solid var(--grille);
+}
+.grille td { background-color: var(--fond-rangee, var(--fond)); }
+
+/* En-têtes : la rangée des lettres et celle des titres restent visibles quand on descend. */
+.grille thead th {
+    position: sticky;
+    z-index: 3;
+    font-weight: 400;
+    color: var(--texte-2);
+    background: var(--plan);
+}
+.grille .lettres th { top: 0; height: 22px; text-align: center; font-size: 12px; }
+.grille .titres th { top: 22px; font-weight: 600; color: #fff; background: var(--vert); border-color: rgba(255, 255, 255, 0.25); text-align: right; }
+.grille .titres th.num { color: var(--texte-2); background: var(--plan); border-color: var(--grille); }
+.grille .titres th:nth-child(2), .grille .titres .c-remarque { text-align: left; }
+.grille-simple .titres th { top: 0; }
+.grille-simple .titres th:first-child { text-align: left; }
+
+/* La colonne des numéros de rangée reste visible quand on va à droite. */
+.grille th.num {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    width: 40px;
+    min-width: 40px;
+    padding: 2px 4px;
+    font-weight: 400;
+    font-size: 12px;
+    text-align: center;
+    color: var(--texte-2);
+    background: var(--plan);
+}
+.grille thead th.num { z-index: 4; }
+
+.grille td.n { text-align: right; }
+.grille .c-nom { min-width: 240px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+.grille .c-remarque { color: var(--texte-2); }
+.repere { font-weight: 600; margin-right: 6px; }
+
+/* Sur un écran large, la colonne A reste visible aussi. */
+@media (min-width: 760px) {
+    .grille td.c-nom, .grille .titres th.c-nom { position: sticky; left: 40px; z-index: 1; }
+    .grille .titres th.c-nom { z-index: 4; }
+}
+
+/* Les niveaux : couleur de fond et retrait de la colonne A. */
+/* --c est la couleur de la famille : franche sur sa rangée, plus légère sur ses groupes, en liseré sur ses lignes. */
+.r-affaire { --fond-rangee: var(--famille); font-weight: 700; }
+.r-famille { --fond-rangee: color-mix(in srgb, var(--c, var(--texte-2)) 28%, var(--fond)); font-weight: 700; }
+.r-groupe { --fond-rangee: color-mix(in srgb, var(--c, var(--texte-2)) 10%, var(--fond)); font-weight: 600; }
+.r-famille th.num, .r-groupe th.num, .r-ligne th.num { box-shadow: inset 4px 0 var(--c, transparent); }
+
+/* Terminé : la barre et la coche passent au vert. */
+.termine { --barre: var(--barre-bon); }
+.termine .c-pourcent::before { content: "✓"; float: left; font-weight: 700; color: var(--bon); }
+.r-ligne.termine td { background-color: color-mix(in srgb, var(--bon) 7%, var(--fond)); }
+.r-groupe .c-nom { padding-left: 24px; }
+.r-ligne .c-nom { padding-left: 44px; }
+.r-ligne .nom { color: var(--texte-2); }
+.r-article td.c-nom { padding-left: 88px; max-width: none; color: var(--texte-2); font-size: 12px; position: static; }
+.r-lien a { color: inherit; font-weight: 600; }
+
+/* Le petit bouton + / − qui plie et déplie une rangée. */
+.plie {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    margin-right: 6px;
+    padding: 0;
+    font: 12px/16px monospace;
+    vertical-align: middle;
+    color: var(--texte-2);
+    background: var(--fond);
+    border: 1px solid var(--texte-2);
+    border-radius: 2px;
+    cursor: pointer;
+}
+span.plie { visibility: hidden; }
+.plie[aria-expanded="true"]::before { content: "−"; }
+.plie[aria-expanded="false"]::before { content: "+"; }
+
+/* La barre de données : le fond de la case se remplit jusqu'au pourcentage --p. */
+.grille td.barre {
+    background-image: linear-gradient(to right, var(--barre) var(--p, 0%), transparent var(--p, 0%));
+    min-width: 110px;
+}
+.c-pourcent input {
+    width: 58px;
+    height: 24px;
+    padding: 0 4px;
+    font: inherit;
+    text-align: right;
+    color: var(--texte);
+    background: var(--fond);
+    border: 1px solid var(--grille);
+    border-radius: 2px;
+}
+.c-pourcent input:focus { outline: 2px solid var(--vert); outline-offset: 0; }
+
+/* La plage sélectionnée : un voile vert par-dessus les cases. */
+.grille td.plage { box-shadow: inset 0 0 0 100px rgba(33, 115, 70, 0.14); }
+#grille:focus { outline: none; }
+/* On sélectionne des cases, pas du texte. */
+#grille tbody td { user-select: none; cursor: cell; }
+#grille tbody td input { cursor: text; }
+
+/* La case sélectionnée : le cadre vert du tableur. */
+.grille td.selection { outline: 2px solid var(--vert); outline-offset: -2px; }
+
+.vide { padding: 48px 16px; text-align: center; color: var(--texte-2); }
+.vide h2 { margin: 0 0 4px; font-size: 18px; color: var(--texte); }
+.vide .import { margin-top: 12px; }
+
+/* ---------- 4. La synthèse ---------- */
+
+.synthese { padding: 16px; background: var(--plan); }
+
+.tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.tuile, .carte { padding: 16px; background: var(--fond); border: 1px solid var(--grille); border-radius: 8px; }
+.tuile { border-top: 4px solid var(--grille); }
+.tuile p { margin: 0; }
+.tuile-realise { border-top: 4px solid var(--serie); }
+.tuile-reste { border-top: 4px solid var(--reste); }
+.tuile-terminees { border-top: 4px solid var(--bon); }
+.tuile-nom { font-size: 13px; color: var(--texte-2); }
+.tuile-valeur { font-size: 20px; font-weight: 600; }
+.tuile-valeur.grand { font-size: 32px; line-height: 1.2; }
+.tuile-principale { display: flex; align-items: center; gap: 16px; grid-column: span 2; }
+@media (max-width: 600px) { .tuile-principale { grid-column: 1 / -1; } }
+
+.camembert circle { fill: none; stroke-width: 14; }
+.camembert-reste { stroke: var(--piste); }
+.camembert-fait { stroke: var(--serie); }
+
+.cartes { display: grid; gap: 12px; }
+@media (min-width: 900px) {
+    .cartes { grid-template-columns: 1fr 1fr; }
+    .carte-large { grid-column: span 2; }
+}
+.carte { min-width: 0; }
+.carte h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.sous-titre { margin: 2px 0 14px; font-size: 12px; color: var(--texte-2); }
+.note { margin: 8px 0 0; font-size: 13px; color: var(--texte-2); }
+.defile { overflow-x: auto; }
+.grille-simple { width: 100%; border-top: 1px solid var(--grille); border-left: 1px solid var(--grille); }
+
+/* Barres horizontales : trois colonnes alignées (nom, barre, chiffre). */
+.barres { display: grid; grid-template-columns: fit-content(42%) 1fr max-content; gap: 8px 10px; align-items: center; font-size: 13px; }
+.barre-rangee { display: contents; }
+.etiquette { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.valeur { text-align: right; font-variant-numeric: tabular-nums; }
+.piste { display: block; height: 16px; }
+.piste-pleine { background: var(--piste); border-radius: 0 4px 4px 0; }
+.pile { display: flex; gap: 2px; height: 100%; min-width: 4px; }
+.rempli, .restant { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; }
+.rempli { background: var(--c, var(--serie)); }
+.pastille { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: var(--c, var(--texte-2)); }
+.restant { background: var(--reste); }
+.pile .rempli:not(:last-child) { border-radius: 0; }
+.piste-pleine .rempli { min-width: 0; }
+.etat-termine { background: var(--bon); }
+.etat-en-cours { background: var(--serie); }
+
+.partage { display: flex; gap: 2px; height: 24px; }
+.partage span { min-width: 3px; border-radius: 2px; }
+
+.legende { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 12px 0 0; font-size: 12px; color: var(--texte-2); }
+.legende i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
+
+/* La courbe : le dessin s'étire en largeur, les textes gardent leur taille. */
+.courbe-dessin { position: relative; height: 200px; margin: 8px 70px 0 44px; }
+.courbe-dessin svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.palier { position: absolute; left: 0; right: 0; border-top: 1px solid var(--grille); }
+.palier b { position: absolute; left: -44px; width: 38px; transform: translateY(-50%); font-size: 11px; font-weight: 400; text-align: right; color: var(--texte-2); }
+.courbe-trait { fill: none; stroke: var(--serie); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.courbe-fond { fill: var(--serie); opacity: 0.1; }
+.point { position: absolute; width: 22px; height: 22px; border-radius: 50%; transform: translate(-50%, -50%); }
+.point-final::after, .point:hover::after {
+    content: "";
+    position: absolute;
+    inset: 5px;
+    background: var(--serie);
+    border: 2px solid var(--fond);
+    border-radius: 50%;
+}
+.courbe-valeur { position: absolute; transform: translate(12px, -50%); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.courbe-dates { display: flex; justify-content: space-between; margin: 6px 70px 0 44px; font-size: 11px; color: var(--texte-2); }
+.courbe-dates span:only-child { margin: 0 auto; }
+
+/* La bulle affichée au survol d'un élément de graphique. */
+#bulle {
+    position: fixed;
+    z-index: 10;
+    max-width: 280px;
+    padding: 4px 8px;
+    font-size: 12px;
+    color: var(--fond);
+    background: var(--texte);
+    border-radius: 4px;
+    pointer-events: none;
+}
+
+/* La bulle du calcul, affichée quand on clique sur une case chiffrée. */
+#calcul {
+    position: fixed;
+    z-index: 9;
+    width: max-content;
+    max-width: min(380px, calc(100vw - 16px));
+    padding: 10px 12px;
+    font-size: 13px;
+    background: var(--fond);
+    border: 1px solid var(--grille);
+    border-left: 4px solid var(--vert);
+    border-radius: 6px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+#calcul p { margin: 0; }
+#calcul .calcul-titre { margin-bottom: 4px; font-size: 12px; color: var(--texte-2); }
+#calcul .calcul-regle { font-weight: 600; }
+#calcul .calcul-chiffres { font-variant-numeric: tabular-nums; }
+
+/* ---------- 5. Fenêtres et messages ---------- */
+
+.message { margin: 0; padding: 8px 12px; font-size: 13px; border-bottom: 1px solid var(--grille); }
+.message-ok { background: var(--famille); }
+.message-erreur { color: #fff; background: var(--erreur); }
+
+.fenetre { width: min(440px, calc(100vw - 32px)); padding: 20px; color: var(--texte); background: var(--fond); border: 1px solid var(--grille); border-radius: 8px; }
+.fenetre::backdrop { background: rgba(0, 0, 0, 0.45); }
+.fenetre h2 { margin: 0 0 8px; font-size: 17px; }
+.fenetre p { margin: 0 0 12px; }
+.fenetre-boutons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+[hidden] { display: none !important; }
+
+/* ---------- Téléphone : la colonne A rétrécit pour laisser voir « Fait » et « Avancement » ---------- */
+
+@media (max-width: 759px) {
+    .grille .c-nom { min-width: 0; max-width: 48vw; }
+    .r-groupe .c-nom { padding-left: 14px; }
+    .r-ligne .c-nom { padding-left: 20px; }
+    .r-ligne span.plie { display: none; }
+    .r-article td.c-nom { padding-left: 44px; }
+    .grille th, .grille td { height: 36px; }
+    .grille td.barre { min-width: 96px; }
+    .bandeau .bouton { min-height: 30px; padding: 0 8px; font-size: 12px; }
+    #resume { display: none; }
+    #etat { margin-left: auto; }
+}
+
+/* ---------- Barres de défilement : fines, arrondies, vertes au survol ---------- */
+
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: var(--plan); }
+::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--vert) 55%, var(--plan));
+    border: 3px solid var(--plan);      /* le bord de la couleur du fond amincit la poignée */
+    border-radius: 6px;
+}
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background: var(--vert); border-width: 2px; }
+::-webkit-scrollbar-corner { background: var(--plan); }
+
+/* Firefox ne connaît pas les règles ci-dessus : il a les siennes. */
+@supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--vert) 55%, var(--plan)) var(--plan); }
+}

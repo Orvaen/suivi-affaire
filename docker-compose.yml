@@ -1,11 +1,44 @@
+# Suivi affaire — tout tourne dans Docker.
+#
+#   docker compose up -d --build           démarre le site sur http://<serveur>:8090
+#   docker compose run --rm --build apk    construit l'application Android (quelques secondes)
+#
+# Les réglages (port, adresse du serveur pour l'APK) se mettent dans un fichier « .env » :
+# voir « .env.exemple ».
+
 services:
-  suivi-affaire:
+  # Le site : PHP + Apache.
+  web:
     build: .
     image: suivi-affaire:latest
     container_name: suivi-affaire
     restart: unless-stopped
     ports:
-      # port du serveur : port du conteneur.
-      # 8090 par défaut (8080 est déjà pris par idem-web). Pour en choisir un autre :
-      #   SUIVI_PORT=9000 docker compose up -d
-      - "${SUIVI_PORT:-8090}:8080"
+      # port du serveur : port du conteneur. 8090 par défaut (8080 est déjà pris par idem-web).
+      - "${SUIVI_PORT:-8090}:80"
+    volumes:
+      # La base SQLite : les affaires et les avancements survivent aux mises à jour.
+      - donnees:/var/www/donnees
+      # L'APK construit par le service « apk » : le site le propose au téléchargement.
+      - apk:/var/www/html/apk:ro
+
+  # La fabrique de l'APK. Elle ne démarre pas avec « up » : on la lance à la demande.
+  apk:
+    profiles: ["apk"]
+    build: ./apk
+    image: suivi-affaire-apk:latest
+    environment:
+      # L'adresse que l'application ouvrira, ex. http://192.168.70.13:8090.
+      # Vide : l'application la demande au premier lancement.
+      ADRESSE_SERVEUR: "${ADRESSE_SERVEUR:-}"
+      VERSION: "${VERSION:-1.0.0}"
+      ID_APPLICATION: "${ID_APPLICATION:-com.eitc.suiviaffaire}"
+    volumes:
+      - apk:/sortie
+      # La clé de signature. À garder : sans elle, une nouvelle version ne s'installe plus par-dessus l'ancienne.
+      - cle-apk:/cle
+
+volumes:
+  donnees:
+  apk:
+  cle-apk:

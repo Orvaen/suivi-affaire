@@ -1,42 +1,31 @@
-# Version web de Suivi affaire, servie par le serveur de production d'Expo.
+# Suivi affaire — le site PHP, servi par Apache.
 #
 #   docker compose up -d --build      puis ouvrir http://<serveur>:8090
 #
-# L'application Android n'est pas concernée : elle se construit avec EAS (voir README).
+# L'image contient PHP et le code, rien d'autre : pas de Node, pas de Composer, pas d'étape de build.
+# SQLite est déjà compris dans l'image officielle de PHP.
 
-# --- Étape 1 : installation des dépendances et export du site web ---
-FROM node:24-slim AS build
-WORKDIR /app
+FROM php:8.5-apache
 
-ENV EXPO_NO_TELEMETRY=1
+# Réglages de production, et fichiers importés jusqu'à 20 Mo.
+RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+    && printf 'upload_max_filesize = 20M\npost_max_size = 21M\n' > "$PHP_INI_DIR/conf.d/suivi-affaire.ini" \
+    # Un fichier .apk est proposé au téléchargement avec le bon type.
+    && printf 'AddType application/vnd.android.package-archive .apk\nServerName suivi-affaire\n' > /etc/apache2/conf-available/suivi-affaire.conf \
+    && a2enconf suivi-affaire \
+    # Le dossier de la base de données (un volume) et celui de l'APK (un autre volume).
+    && mkdir -p /var/www/donnees /var/www/html/apk \
+    && chown www-data:www-data /var/www/donnees
 
-# Les dépendances d'abord : cette couche reste en cache tant que package-lock.json ne change pas.
-COPY package.json package-lock.json ./
-RUN npm ci
+ENV DOSSIER_DONNEES=/var/www/donnees
 
-COPY . .
-RUN npx expo export --platform web
+# Seul « public/ » est visible depuis le navigateur ; « src/ » reste à côté, hors d'atteinte.
+COPY public/ /var/www/html/
+COPY src/ /var/www/src/
+COPY tests/ /var/www/tests/
 
-# On ne garde que les dépendances utiles à l'exécution.
-RUN npm prune --omit=dev
+VOLUME /var/www/donnees
+EXPOSE 80
 
-# --- Étape 2 : image finale, sans le code source ni les outils de build ---
-FROM node:24-slim
-WORKDIR /app
-
-ENV NODE_ENV=production \
-    EXPO_NO_TELEMETRY=1 \
-    PORT=8080
-
-COPY --from=build --chown=node:node /app/package.json /app/app.json ./
-COPY --from=build --chown=node:node /app/node_modules ./node_modules
-COPY --from=build --chown=node:node /app/dist ./dist
-
-# Le serveur tourne avec un utilisateur sans droits d'administration.
-USER node
-EXPOSE 8080
-
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD node -e "fetch('http://127.0.0.1:' + process.env.PORT).then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
-
-CMD ["sh", "-c", "exec npx expo serve --port $PORT"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD php -r "exit(@file_get_contents('http://127.0.0.1/?action=sante') === 'ok' ? 0 : 1);"
