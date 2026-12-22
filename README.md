@@ -1,56 +1,256 @@
-# Welcome to your Expo app 👋
+# Suivi affaire — Idem-eau Orgon
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Application mobile de suivi d'avancement des affaires de tuyauterie, développée pour Idem-eau (site d'Orgon).
 
-## Get started
+Elle charge l'export JSON d'un chiffrage, puis permet de saisir sur le terrain l'avancement de chaque ligne. L'avancement des groupes, des familles et de l'affaire entière est calculé automatiquement, pondéré par le prix.
 
-1. Install dependencies
+## Sommaire
 
-   ```bash
-   npm install
-   ```
+- [Fonctionnalités](#fonctionnalités)
+- [Technologies](#technologies)
+- [Prérequis](#prérequis)
+- [Installation](#installation)
+- [Lancer l'application en développement](#lancer-lapplication-en-développement)
+- [Connexion à EAS](#connexion-à-eas)
+- [Android : générer et installer l'APK](#android--générer-et-installer-lapk)
+- [Format du fichier importé](#format-du-fichier-importé)
+- [Calcul de l'avancement](#calcul-de-lavancement)
+- [Données et confidentialité](#données-et-confidentialité)
+- [Structure du projet](#structure-du-projet)
+- [Qualité du code](#qualité-du-code)
+- [Dépôt Git](#dépôt-git)
 
-2. Start the app
+## Fonctionnalités
 
-   ```bash
-   npx expo start
-   ```
+- **Import d'une affaire** depuis un fichier `.json` exporté du chiffrage.
+- **Saisie de l'avancement** ligne par ligne : case à cocher (0 % / 100 %) ou pourcentage libre.
+- **Avancement pondéré par le prix** pour chaque groupe, chaque famille (CLA, BAE, BTE…) et l'affaire entière.
+- **Part de chaque ligne** dans son groupe, affichée directement dans la liste.
+- **Recherche** par nom de groupe ou par repère, et **filtre par famille**.
+- **Détail des chiffres** : total, fourniture, préfa, montage, supportage, heures de montage, poids, pouces.
+- **Suppression de l'affaire** avec fenêtre de confirmation.
+- **Fonctionnement hors ligne** : les données sont enregistrées sur l'appareil et retrouvées au lancement suivant.
+- **Thèmes clair et sombre**, selon le réglage du téléphone.
 
-In the output, you'll find options to open the app in a
+## Technologies
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+| Élément | Version |
+| --- | --- |
+| Expo SDK | 58 |
+| React Native | 0.88 |
+| React | 19 |
+| TypeScript | 6 |
+| Navigation | Expo Router (routes dans `src/app/`) |
+| Stockage local | `expo-sqlite` (mobile), `localStorage` (web) |
+| Import de fichier | `expo-document-picker` |
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+## Prérequis
 
-## Get a fresh project
+- [Node.js](https://nodejs.org/) (version LTS) et npm.
+- Git.
+- Un compte [Expo](https://expo.dev/) ayant accès au projet, pour les builds EAS.
+- Pour tester sur Android : un téléphone avec le débogage USB activé, ou un émulateur Android Studio.
 
-When you're ready, run:
+## Installation
 
 ```bash
-npm run reset-project
+git clone http://192.168.70.13:3030/Rayan/suivi-affaire.git
+cd suivi-affaire
+npm install
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Pour ajouter une dépendance, toujours passer par Expo, qui choisit la version compatible avec le SDK :
 
-### Other setup steps
+```bash
+npx expo install <paquet>
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Lancer l'application en développement
 
-## Learn more
+```bash
+npx expo start
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+Le terminal affiche un QR code et les raccourcis pour ouvrir l'application sur Android ou dans le navigateur.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+| Commande | Effet |
+| --- | --- |
+| `npx expo start` | Démarre le serveur de développement |
+| `npm run web` | Ouvre l'application dans le navigateur |
+| `npm run android` | Compile et lance l'application sur un appareil ou émulateur Android |
 
-## Join the community
+> L'application utilise des modules natifs (SQLite, sélecteur de fichiers). Pour un test fidèle sur téléphone, utiliser un build de développement ou l'APK plutôt qu'Expo Go.
 
-Join our community of developers creating universal apps.
+Les dossiers `android/` et `ios/` sont générés automatiquement et ignorés par Git. Ne pas les modifier à la main : la configuration native se fait dans `app.json`.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Connexion à EAS
+
+Les builds sont réalisés dans le cloud par [EAS Build](https://docs.expo.dev/build/introduction/). Aucune installation globale n'est nécessaire, les commandes passent par `npx eas-cli@latest`.
+
+**Se connecter :**
+
+```bash
+npx eas-cli@latest login
+```
+
+**Vérifier le compte connecté :**
+
+```bash
+npx eas-cli@latest whoami
+```
+
+Le projet est déjà relié à EAS : son identifiant (`extra.eas.projectId`) est dans `app.json` et les profils de build sont dans `eas.json`. Il n'y a rien à reconfigurer après un clone.
+
+**Connexion sans saisie (intégration continue, script) :** créer un jeton d'accès sur <https://expo.dev/settings/access-tokens>, puis le fournir dans la variable d'environnement `EXPO_TOKEN`. Aucun `login` n'est alors nécessaire.
+
+```bash
+EXPO_TOKEN=mon_jeton npx eas-cli@latest build -p android --profile preview
+```
+
+Ne jamais enregistrer ce jeton dans le dépôt.
+
+## Android : générer et installer l'APK
+
+### Générer l'APK
+
+```bash
+npx eas-cli@latest build -p android --profile preview
+```
+
+Le profil `preview` produit un fichier `.apk` installable directement (par défaut, EAS produit un `.aab` destiné au Play Store). À la fin du build, le terminal et la page du build sur expo.dev donnent le lien de téléchargement.
+
+### Profils disponibles (`eas.json`)
+
+| Profil | Résultat |
+| --- | --- |
+| `preview` | APK installable — profil à utiliser pour diffuser l'application |
+| `preview2` | APK produit par la commande Gradle `:app:assembleRelease` |
+| `preview3` | Build de développement (client de développement) |
+| `preview4` | Distribution interne |
+| `production` | Build de production (`.aab`) |
+
+### Installer sur un téléphone
+
+- Ouvrir le lien du build sur le téléphone, télécharger l'APK et accepter l'installation depuis une source inconnue ;
+- ou, téléphone branché en USB avec le débogage activé :
+
+  ```bash
+  adb install chemin/vers/le/fichier.apk
+  ```
+
+### Installer sur un émulateur
+
+```bash
+npx eas-cli@latest build:run -p android --latest
+```
+
+Cette commande télécharge le dernier build et l'installe sur l'émulateur ouvert.
+
+### Identité de l'application
+
+| Réglage | Valeur | Fichier |
+| --- | --- | --- |
+| Nom affiché | `suivi-affaire` | `app.json` → `expo.name` |
+| Identifiant Android | `com.anonymous.suiviaffaire` | `app.json` → `expo.android.package` |
+| Version | `1.0.0` | `app.json` → `expo.version` |
+
+L'identifiant Android est encore celui généré par défaut. Il est à remplacer par un identifiant Idem avant toute diffusion large : le changer plus tard oblige à désinstaller l'ancienne application.
+
+## Format du fichier importé
+
+L'application attend l'export JSON du chiffrage, au format `eitc-chiffrage/affaire` :
+
+```json
+{
+  "format": "eitc-chiffrage/affaire",
+  "version": 1,
+  "affaire": { "reference": "…", "nom": "…", "client": "…", "revision": "A" },
+  "totaux": { "total": 0, "fourniture": 0, "prefa": 0, "montage": 0 },
+  "groupes": [
+    {
+      "id": "…",
+      "nom": "…",
+      "poste": "…",
+      "total": 0,
+      "lignes": [
+        { "id": "…", "nom": "…", "tagPid": "…", "type": "LIGNE_TUYAUTERIE", "total": 0 }
+      ]
+    }
+  ]
+}
+```
+
+- `affaire` alimente le titre et le sous-titre de l'écran.
+- `groupes[]` contient les groupes ; chaque groupe contient ses `lignes[]`.
+- La famille d'un groupe est son `poste` ou, à défaut, le premier mot de son nom.
+
+Le détail de la lecture du fichier est documenté dans [docs/traiter-json.md](docs/traiter-json.md).
+
+## Calcul de l'avancement
+
+L'avancement est une **moyenne pondérée par le prix** : une ligne à 10 000 € pèse deux fois plus qu'une ligne à 5 000 €.
+
+```
+avancement du groupe = somme(avancement de la ligne × prix de la ligne) ÷ prix du groupe
+```
+
+Exemple : une ligne à 9 000 € terminée (100 %) et une ligne à 1 000 € non commencée (0 %) donnent un groupe à 90 %, et non 50 %.
+
+La même règle s'applique à chaque niveau : les lignes dans le groupe, les groupes dans la famille, les groupes dans l'affaire. Si aucun prix n'est connu, l'application utilise une moyenne simple.
+
+## Données et confidentialité
+
+- Le fichier importé et les avancements sont enregistrés **uniquement sur l'appareil**, dans une base SQLite (`suivi-affaire.db`). Rien n'est envoyé à un serveur.
+- Sur le web, les mêmes données sont rangées dans le `localStorage` du navigateur.
+- Le bouton « Supprimer » efface l'affaire et tous les avancements de l'appareil. Cette action est définitive.
+- Les exports de chiffrage contiennent des prix et des noms de clients : ne pas les ajouter au dépôt.
+
+## Structure du projet
+
+```
+suivi-affaire/
+├── app.json            Configuration Expo (nom, icônes, permissions, plugins)
+├── eas.json            Profils de build EAS
+├── assets/images/      Icônes, écran de démarrage, logo
+├── docs/               Documentation technique
+└── src/
+    ├── app/            Écrans (Expo Router)
+    │   ├── _layout.tsx     Navigation et thème
+    │   └── index.tsx       Écran de suivi
+    ├── components/     Composants réutilisables
+    ├── constants/      Thème : couleurs, espacements, polices
+    ├── db/             Accès aux données
+    │   ├── suivi.ts        SQLite (Android / iOS)
+    │   └── suivi.web.ts    localStorage (web)
+    └── hooks/          Hooks (thème, mode clair / sombre)
+```
+
+## Qualité du code
+
+À lancer avant chaque commit :
+
+```bash
+npx expo lint        # règles de style et erreurs courantes
+npx tsc --noEmit     # vérification des types
+```
+
+En cas de problème de dépendances ou de configuration :
+
+```bash
+npx expo-doctor
+npx expo install --fix
+```
+
+## Dépôt Git
+
+Le dépôt de référence est hébergé sur le Gitea interne :
+
+```
+http://192.168.70.13:3030/Rayan/suivi-affaire.git
+```
+
+Il n'est accessible que depuis le réseau de l'entreprise.
+
+---
+
+Application interne Idem-eau — Orgon.
