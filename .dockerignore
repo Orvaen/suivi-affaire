@@ -1,0 +1,24 @@
+# Réinstallé ou régénéré dans l'image
+node_modules
+dist
+web-build
+.expo
+
+# Projets natifs générés, inutiles pour la version web
+android
+ios
+
+# Outils et fichiers locaux
+.git
+.gitignore
+.vscode
+.claude
+*.apk
+*.aab
+npm-debug.*
+.env*.local
+
+# Docker lui-même
+Dockerfile
+docker-compose.yml
+.dockerignore

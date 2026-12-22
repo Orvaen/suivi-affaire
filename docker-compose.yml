@@ -1,0 +1,9 @@
+services:
+  suivi-affaire:
+    build: .
+    image: suivi-affaire:latest
+    container_name: suivi-affaire
+    restart: unless-stopped
+    ports:
+      # port du serveur : port du conteneur. Changer le premier s'il est déjà pris.
+      - "8080:8080"

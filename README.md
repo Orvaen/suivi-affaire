@@ -13,6 +13,7 @@ Elle charge l'export JSON d'un chiffrage, puis permet de saisir sur le terrain l
 - [Lancer l'application en développement](#lancer-lapplication-en-développement)
 - [Connexion à EAS](#connexion-à-eas)
 - [Android : générer et installer l'APK](#android--générer-et-installer-lapk)
+- [Docker : héberger la version web](#docker--héberger-la-version-web)
 - [Format du fichier importé](#format-du-fichier-importé)
 - [Calcul de l'avancement](#calcul-de-lavancement)
 - [Données et confidentialité](#données-et-confidentialité)
@@ -156,6 +157,34 @@ Cette commande télécharge le dernier build et l'installe sur l'émulateur ouve
 
 L'identifiant Android est encore celui généré par défaut. Il est à remplacer par un identifiant Idem avant toute diffusion large : le changer plus tard oblige à désinstaller l'ancienne application.
 
+## Docker : héberger la version web
+
+L'application existe aussi en version web. Le dépôt fournit de quoi la faire tourner dans un conteneur : `Dockerfile`, `docker-compose.yml` et `.dockerignore`.
+
+### Démarrer
+
+```bash
+docker compose up -d --build
+```
+
+L'application est ensuite disponible sur `http://<adresse-du-serveur>:8080`.
+
+| Commande | Effet |
+| --- | --- |
+| `docker compose up -d --build` | Construit l'image et démarre le conteneur |
+| `docker compose logs -f` | Affiche les journaux |
+| `docker compose down` | Arrête et supprime le conteneur |
+| `git pull && docker compose up -d --build` | Met à jour vers la dernière version |
+
+### À savoir
+
+- **Port** : le conteneur écoute sur le port `8080`. Pour l'exposer sur un autre port du serveur, modifier le premier nombre de `ports` dans `docker-compose.yml` (par exemple `"3000:8080"`).
+- **Données** : la version web enregistre l'affaire et les avancements dans le navigateur de chaque utilisateur (`localStorage`). Le conteneur ne stocke rien : aucun volume ni base de données à prévoir, mais les données ne sont pas partagées entre deux postes.
+- **Redémarrage** : le conteneur redémarre seul après un redémarrage du serveur (`restart: unless-stopped`).
+- **État** : un contrôle de santé interroge l'application toutes les 30 secondes ; `docker ps` affiche `healthy` quand elle répond.
+- **Taille** : l'image fait environ 1,2 Go, car elle embarque le serveur de production d'Expo et ses dépendances.
+- **Android** : l'application mobile n'est pas concernée par Docker, elle se construit avec EAS (section précédente).
+
 ## Format du fichier importé
 
 L'application attend l'export JSON du chiffrage, au format `eitc-chiffrage/affaire` :
@@ -211,6 +240,8 @@ La même règle s'applique à chaque niveau : les lignes dans le groupe, les gro
 suivi-affaire/
 ├── app.json            Configuration Expo (nom, icônes, permissions, plugins)
 ├── eas.json            Profils de build EAS
+├── Dockerfile          Image Docker de la version web
+├── docker-compose.yml  Démarrage du conteneur
 ├── assets/images/      Icônes, écran de démarrage, logo
 ├── docs/               Documentation technique
 └── src/
