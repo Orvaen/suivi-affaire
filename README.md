@@ -26,7 +26,8 @@ Elle charge l'export JSON d'un chiffrage, puis permet de saisir sur le terrain l
 - **Import d'une affaire** depuis un fichier `.json` exporté du chiffrage.
 - **Saisie de l'avancement** ligne par ligne : case à cocher (0 % / 100 %) ou pourcentage libre.
 - **Avancement pondéré par le prix + le montage** pour chaque groupe, chaque famille (CLA, BAE, BTE…) et l'affaire entière.
-- **Part de chaque ligne** dans son groupe, affichée directement dans la liste.
+- **Camemberts d’avancement** à quatre niveaux (affaire, famille, groupe, ligne) : vert = terminé, gris = à faire.
+- **Calcul expliqué au toucher** : voir ce que la ligne apporte au groupe et sa valeur (total + montage), sans changer la formule de suivi.
 - **Recherche** par nom de groupe ou par repère, et **filtre par famille**.
 - **Détail des chiffres** : total, fourniture, préfa, montage, supportage, heures de montage, poids, pouces.
 - **Suppression de l'affaire** avec fenêtre de confirmation.
@@ -268,6 +269,7 @@ suivi-affaire/
 ```bash
 npx expo lint        # règles de style et erreurs courantes
 npx tsc --noEmit     # vérification des types
+node --test tests/calcul.test.mjs  # tests de calcul, données fictives (Node 24)
 ```
 
 En cas de problème de dépendances ou de configuration :

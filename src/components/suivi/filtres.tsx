@@ -36,7 +36,6 @@ export function Filtres({ familles, recherche, onRecherche, familleChoisie, onFa
                         backgroundColor: theme.backgroundElement,
                         color: theme.text,
                         fontSize: 15,
-                        outline: 'none',
                     }}
                 />
             </View>
