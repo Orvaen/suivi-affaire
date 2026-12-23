@@ -1,0 +1,47 @@
+/* Page introuvable — s'ajoute à dashboard.css (même barre du haut, même fond, mêmes couleurs). */
+
+.marque {
+    color: #fff;
+}
+
+.introuvable {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    padding: 14px;
+}
+
+.introuvable .carte {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    width: 100%;
+    max-width: 420px;
+    padding: 40px 24px;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
+    text-align: center;
+}
+
+.code {
+    font-size: 64px;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--bleu);
+}
+
+.introuvable h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.introuvable .discret {
+    font-size: 14px;
+}
+
+.introuvable .bouton-principal {
+    margin-top: 16px;
+    padding: 0 20px;
+}

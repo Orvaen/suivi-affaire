@@ -38,6 +38,65 @@ function trouverUtilisateur(string $pseudo): ?array
     return $requete->fetch() ?: null;
 }
 
+// ----- La gestion des comptes (page « Utilisateurs », réservée aux admins) -----
+
+// Tous les comptes avec leur rôle, du plus ancien au plus récent.
+function listerUtilisateurs(): array
+{
+    return base()
+        ->query(
+            "SELECT users.id, users.pseudo, users.prenom, users.nom, users.cree_le, roles.nom AS role
+             FROM users
+             JOIN roles ON roles.id = users.role_id
+             ORDER BY users.cree_le, users.id"
+        )
+        ->fetchAll();
+}
+
+// Les noms des rôles qui existent : « admin », « utilisateur ».
+function listerRoles(): array
+{
+    return base()->query("SELECT nom FROM roles ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
+}
+
+// L'identifiant fabriqué à partir du nom et du prénom : la première lettre du NOM, puis le PRÉNOM.
+// En minuscules, sans accent ni espace : « Élodie Martin » devient « melodie ». Vide si rien n'est utilisable.
+function identifiantDepuis(string $prenom, string $nom): string
+{
+    $sansAccent = fn(string $texte) => preg_replace('/[^a-z0-9]/', "", strtr(mb_strtolower($texte), [
+        "à" => "a", "â" => "a", "ä" => "a", "á" => "a", "ã" => "a", "å" => "a", "æ" => "ae",
+        "ç" => "c", "é" => "e", "è" => "e", "ê" => "e", "ë" => "e",
+        "î" => "i", "ï" => "i", "í" => "i", "ì" => "i", "ñ" => "n",
+        "ô" => "o", "ö" => "o", "ó" => "o", "ò" => "o", "õ" => "o", "œ" => "oe",
+        "ù" => "u", "û" => "u", "ü" => "u", "ú" => "u", "ÿ" => "y",
+    ]));
+
+    $prenom = $sansAccent($prenom);
+    $nom = $sansAccent($nom);
+
+    return $prenom !== "" && $nom !== "" ? substr($nom[0] . $prenom, 0, 90) : "";
+}
+
+// Crée un compte. Renvoie false si l'identifiant est déjà pris (ou si le rôle n'existe pas).
+// Le mot de passe n'est jamais enregistré en clair : seule son empreinte l'est.
+function creerUtilisateur(string $pseudo, string $password, string $prenom, string $nom, string $role): bool
+{
+    $requete = base()->prepare(
+        "INSERT INTO users (pseudo, mot_de_passe, prenom, nom, role_id)
+         SELECT :pseudo, :mot_de_passe, :prenom, :nom, id FROM roles WHERE nom = :role
+         ON CONFLICT (pseudo) DO NOTHING"
+    );
+    $requete->execute([
+        "pseudo" => $pseudo,
+        "mot_de_passe" => password_hash($password, PASSWORD_DEFAULT),
+        "prenom" => $prenom,
+        "nom" => $nom,
+        "role" => $role,
+    ]);
+
+    return $requete->rowCount() === 1;
+}
+
 // ----- Les affaires importées, rangées par compte -----
 
 // Enregistre le contenu d'un fichier JSON pour un utilisateur.

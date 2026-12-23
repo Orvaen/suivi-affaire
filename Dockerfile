@@ -20,7 +20,8 @@ RUN apt-get update \
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && printf 'upload_max_filesize = 20M\npost_max_size = 21M\nsession.cookie_httponly = 1\nsession.cookie_samesite = Lax\nsession.save_path = /var/www/sessions\nsession.gc_maxlifetime = 43200\n' > "$PHP_INI_DIR/conf.d/suivi-affaire.ini" \
     # « src/ » contient le code interne : jamais servi au navigateur.
-    && printf 'ServerName suivi-affaire\n<Directory /var/www/html/src>\n    Require all denied\n</Directory>\n' > /etc/apache2/conf-available/suivi-affaire.conf \
+    # Une adresse qui n'existe pas (ou interdite, comme « src/ ») affiche la page 404.php.
+    && printf 'ServerName suivi-affaire\nErrorDocument 404 /404.php\nErrorDocument 403 /404.php\n<Directory /var/www/html/src>\n    Require all denied\n</Directory>\n' > /etc/apache2/conf-available/suivi-affaire.conf \
     && a2enconf suivi-affaire \
     # Le dossier des images de fond déposées par les utilisateurs (un volume), hors du site.
     # Et celui des sessions (un volume aussi) : on reste connecté quand le conteneur est reconstruit.
@@ -29,7 +30,7 @@ RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && chmod 700 /var/www/sessions
 
 # Uniquement ce que le site sert : pas de .git, pas de fichiers de travail.
-COPY index.php dashboard.php avancement.php profil.php fond.php logout.php favicon.ico bg-plain.jpg /var/www/html/
+COPY index.php dashboard.php avancement.php profil.php utilisateurs.php 404.php fond.php logout.php favicon.ico bg-plain.jpg /var/www/html/
 COPY css/ /var/www/html/css/
 COPY src/ /var/www/html/src/
 

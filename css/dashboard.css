@@ -141,6 +141,21 @@ small {
     gap: 0.75rem;
 }
 
+/* Le lien « Utilisateurs », visible seulement pour un admin. */
+.lien-entete {
+    display: flex;
+    align-items: center;
+    height: 32px;
+    padding: 0 0.75rem;
+    border-radius: 4px;
+    font-weight: 600;
+}
+
+.lien-entete:hover,
+.lien-entete.choisi {
+    background: rgb(255 255 255 / 15%);
+}
+
 /* Le nom et la pastille : un lien vers la page de profil. */
 .profil {
     display: flex;

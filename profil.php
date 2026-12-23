@@ -127,6 +127,10 @@ $type = $utilisateur["fond_type"];
         <span></span>
 
         <div class="compte">
+            <?php if ($utilisateur["role"] === "admin"): ?>
+                <a class="lien-entete" href="utilisateurs.php">Utilisateurs</a>
+            <?php endif; ?>
+
             <a class="profil" href="profil.php" title="Mon profil">
                 <div class="identite">
                     <strong><?= htmlspecialchars($nomAffiche) ?></strong>

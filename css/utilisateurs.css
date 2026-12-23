@@ -1,0 +1,134 @@
+/* Page des utilisateurs — s'ajoute à dashboard.css et profil.css (mêmes cartes, mêmes champs). */
+
+.page-utilisateurs > * {
+    max-width: 900px;
+}
+
+/* Le titre de la carte, avec le bouton « Nouvel utilisateur » à droite. */
+.carte-titre {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.carte-titre .discret {
+    margin-top: 4px;
+}
+
+.carte-titre .bouton-principal {
+    flex: none;
+    padding: 0 16px;
+    border: 0;
+}
+
+/* La liste. */
+.page-utilisateurs td {
+    vertical-align: middle;
+}
+
+.personne {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.personne .pastille {
+    flex: none;
+    background: var(--bleu-clair);
+    font-size: 12px;
+}
+
+.role {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--survol);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: capitalize;
+}
+
+.role-admin {
+    background: var(--bleu-clair);
+    color: #0f548c;
+}
+
+/* La fenêtre de création. */
+dialog {
+    width: min(520px, calc(100vw - 28px));
+    padding: 24px;
+    border: 0;
+    border-radius: 8px;
+    box-shadow: 0 8px 32px rgb(0 0 0 / 40%);
+    color: var(--texte);
+}
+
+dialog::backdrop {
+    background: rgb(0 0 0 / 50%);
+}
+
+.fenetre-titre {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.fenetre-titre h2 {
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.fermer:not(.bouton-secondaire) {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 4px;
+    color: var(--discret);
+}
+
+.fermer:not(.bouton-secondaire):hover {
+    background: var(--survol);
+}
+
+dialog .message-erreur {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+
+.champ select {
+    height: 34px;
+    padding: 0 6px;
+    background: #fff;
+    border: 1px solid #d1d1d1;
+    border-bottom-color: #616161;
+    border-radius: 4px;
+    font: inherit;
+    color: inherit;
+}
+
+.bouton-secondaire {
+    height: 36px;
+    padding: 0 20px;
+    background: #fff;
+    border: 1px solid #d1d1d1;
+    border-radius: 4px;
+    font-weight: 600;
+}
+
+.bouton-secondaire:hover {
+    background: var(--fond);
+}
+
+@media (max-width: 640px) {
+    .carte-titre {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
