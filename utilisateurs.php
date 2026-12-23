@@ -46,7 +46,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $password = $_POST["password"] ?? "";
     $probleme = "";
 
-    // L'identifiant n'est pas saisi : première lettre du nom + prénom (« Rayan Dupont » → « drayan »).
+    // L'identifiant n'est pas saisi : première lettre du prénom + point + nom (« Rayan Dupont » → « r.dupont »).
     $base = identifiantDepuis($saisie["prenom"], $saisie["nom"]);
     $pseudo = $base;
 
@@ -60,7 +60,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         } elseif (!in_array($saisie["role"], listerRoles(), true)) {
             $probleme = "Ce rôle n'existe pas.";
         } else {
-            // Identifiant déjà pris (deux « Rayan D… ») : on ajoute un chiffre — drayan, drayan2, drayan3…
+            // Identifiant déjà pris (deux « R… Dupont ») : on ajoute un chiffre — r.dupont, r.dupont2, r.dupont3…
             for ($n = 2; !creerUtilisateur($pseudo, $password, $saisie["prenom"], $saisie["nom"], $saisie["role"]); $n++) {
                 if ($n > 50) {
                     $probleme = "Aucun identifiant libre n'a été trouvé pour « " . $base . " ».";
@@ -235,14 +235,12 @@ $roleChoisi = $saisie["role"] ?? ROLE_PAR_DEFAUT;
             <!-- L'identifiant n'est pas saisi : il est fabriqué par le serveur. Ce champ n'est qu'un aperçu. -->
             <label class="champ large">
                 <span>Identifiant</span>
-                <input type="text" id="apercu-identifiant" disabled placeholder="Rempli à partir du nom et du prénom">
-                <small>Première lettre du nom, puis le prénom. S'il est déjà pris, un chiffre est ajouté à la fin.</small>
+                <input type="text" id="apercu-identifiant" disabled placeholder="Automatique">
             </label>
 
             <label class="champ">
                 <span>Mot de passe</span>
-                <input type="password" name="password" required minlength="<?= LONGUEUR_MIN_MOT_DE_PASSE ?>" autocomplete="new-password">
-                <small><?= LONGUEUR_MIN_MOT_DE_PASSE ?> caractères minimum.</small>
+                <input type="password" name="password" required minlength="<?= LONGUEUR_MIN_MOT_DE_PASSE ?>" autocomplete="new-password" placeholder="<?= LONGUEUR_MIN_MOT_DE_PASSE ?> caractères minimum">
             </label>
 
             <label class="champ">
@@ -277,8 +275,20 @@ $roleChoisi = $saisie["role"] ?? ROLE_PAR_DEFAUT;
         fenetre.querySelectorAll(".fermer").forEach((bouton) => bouton.addEventListener("click", () => fenetre.close()));
 
         // Un clic sur le fond sombre, en dehors de la fenêtre, la ferme aussi.
+        // Il doit commencer ET finir sur le fond : sélectionner un texte en relâchant la souris dehors ne ferme rien.
+        // « e.target === fenetre » ne suffit pas : la marge intérieure de la fenêtre répond pareil, d'où le test de position.
+        const horsFenetre = (e) => {
+            const cadre = fenetre.getBoundingClientRect();
+            return e.clientX < cadre.left || e.clientX > cadre.right || e.clientY < cadre.top || e.clientY > cadre.bottom;
+        };
+
+        let appuiSurLeFond = false;
+        fenetre.addEventListener("mousedown", (e) => {
+            appuiSurLeFond = horsFenetre(e);
+        });
         fenetre.addEventListener("click", (e) => {
-            if (e.target === fenetre) fenetre.close();
+            if (appuiSurLeFond && horsFenetre(e)) fenetre.close();
+            appuiSurLeFond = false;
         });
 
         // Les deux mots de passe doivent être identiques : le navigateur le signale avant l'envoi.
@@ -299,7 +309,7 @@ $roleChoisi = $saisie["role"] ?? ROLE_PAR_DEFAUT;
             const prenom = simplifier(formulaire.elements["prenom"].value);
             const nom = simplifier(formulaire.elements["nom"].value);
 
-            document.getElementById("apercu-identifiant").value = prenom !== "" && nom !== "" ? nom[0] + prenom : "";
+            document.getElementById("apercu-identifiant").value = prenom !== "" && nom !== "" ? prenom[0] + "." + nom : "";
         }
 
         formulaire.elements["prenom"].addEventListener("input", apercevoirIdentifiant);

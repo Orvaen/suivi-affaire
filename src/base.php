@@ -59,8 +59,8 @@ function listerRoles(): array
     return base()->query("SELECT nom FROM roles ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
 }
 
-// L'identifiant fabriqué à partir du nom et du prénom : la première lettre du NOM, puis le PRÉNOM.
-// En minuscules, sans accent ni espace : « Élodie Martin » devient « melodie ». Vide si rien n'est utilisable.
+// L'identifiant fabriqué à partir du nom et du prénom : la première lettre du PRÉNOM, un point, puis le NOM.
+// En minuscules, sans accent ni espace : « Élodie Martin » devient « e.martin ». Vide si rien n'est utilisable.
 function identifiantDepuis(string $prenom, string $nom): string
 {
     $sansAccent = fn(string $texte) => preg_replace('/[^a-z0-9]/', "", strtr(mb_strtolower($texte), [
@@ -74,7 +74,7 @@ function identifiantDepuis(string $prenom, string $nom): string
     $prenom = $sansAccent($prenom);
     $nom = $sansAccent($nom);
 
-    return $prenom !== "" && $nom !== "" ? substr($nom[0] . $prenom, 0, 90) : "";
+    return $prenom !== "" && $nom !== "" ? substr($prenom[0] . "." . $nom, 0, 90) : "";
 }
 
 // Crée un compte. Renvoie false si l'identifiant est déjà pris (ou si le rôle n'existe pas).
