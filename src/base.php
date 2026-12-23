@@ -53,7 +53,7 @@ function listerUtilisateurs(): array
         ->fetchAll();
 }
 
-// Les noms des rôles qui existent : « admin », « utilisateur ».
+// Les noms des rôles qui existent : « admin », « utilisateur », « gestionnaire ».
 function listerRoles(): array
 {
     return base()->query("SELECT nom FROM roles ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
@@ -151,27 +151,51 @@ function enregistrerAffaire(int $userId, string $fichier, array $data): array
     return [(int) $requete->fetchColumn(), "creee"];
 }
 
+// Le rôle « gestionnaire » voit les affaires de tous les comptes (en lecture : il ne modifie que les siennes).
+function voitToutesLesAffaires(?array $utilisateur): bool
+{
+    return ($utilisateur["role"] ?? "") === "gestionnaire";
+}
+
 // Les affaires d'un utilisateur, la plus récente d'abord (sans leur contenu, pour rester léger).
-function listerAffaires(int $userId): array
+// $toutes : celles de tous les comptes (pour un gestionnaire). « deposant » est le nom de celui qui a importé l'affaire.
+function listerAffaires(int $userId, bool $toutes = false): array
 {
     $requete = base()->prepare(
-        "SELECT id, reference, nom, client, importe_le
+        "SELECT affaires.id, affaires.user_id, affaires.reference, affaires.nom, affaires.client, affaires.importe_le,
+                COALESCE(NULLIF(TRIM(users.prenom || ' ' || users.nom), ''), users.pseudo) AS deposant
          FROM affaires
-         WHERE user_id = :user_id
-         ORDER BY importe_le DESC, id DESC"
+         JOIN users ON users.id = affaires.user_id
+         WHERE affaires.user_id = :user_id OR :toutes
+         ORDER BY affaires.importe_le DESC, affaires.id DESC"
     );
-    $requete->execute(["user_id" => $userId]);
+    $requete->bindValue("user_id", $userId, PDO::PARAM_INT);
+    $requete->bindValue("toutes", $toutes, PDO::PARAM_BOOL);
+    $requete->execute();
 
     return $requete->fetchAll();
 }
 
 // Une affaire avec son contenu, ou null si elle n'existe pas ou appartient à un autre compte.
-function chargerAffaire(int $userId, int $id): ?array
+// $toutes : celle de n'importe quel compte (pour un gestionnaire).
+function chargerAffaire(int $userId, int $id, bool $toutes = false): ?array
 {
-    $requete = base()->prepare("SELECT * FROM affaires WHERE id = :id AND user_id = :user_id");
-    $requete->execute(["id" => $id, "user_id" => $userId]);
+    $requete = base()->prepare("SELECT * FROM affaires WHERE id = :id AND (user_id = :user_id OR :toutes)");
+    $requete->bindValue("id", $id, PDO::PARAM_INT);
+    $requete->bindValue("user_id", $userId, PDO::PARAM_INT);
+    $requete->bindValue("toutes", $toutes, PDO::PARAM_BOOL);
+    $requete->execute();
 
     return $requete->fetch() ?: null;
+}
+
+// Supprime une affaire du compte, avec ses avancements. Renvoie false si elle n'existe pas ou appartient à un autre compte.
+function supprimerAffaire(int $userId, int $id): bool
+{
+    $requete = base()->prepare("DELETE FROM affaires WHERE id = :id AND user_id = :user_id");
+    $requete->execute(["id" => $id, "user_id" => $userId]);
+
+    return $requete->rowCount() === 1;
 }
 
 // ----- Le profil : prénom, nom et fond d'écran de chaque compte -----

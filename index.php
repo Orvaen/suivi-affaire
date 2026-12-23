@@ -39,7 +39,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Suivi affaire - Login</title>
     <link href="./favicon.ico" rel="icon" />
-    <link href="./css/index.css" rel="stylesheet" />
+    <link href="./css/index.css?v=<?= filemtime(__DIR__ . "/css/index.css") ?>" rel="stylesheet" />
 </head>
 
 <body>

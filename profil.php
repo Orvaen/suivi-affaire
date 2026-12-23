@@ -116,8 +116,8 @@ $type = $utilisateur["fond_type"];
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Suivi affaire - profil</title>
     <link href="./favicon.ico" rel="icon" />
-    <link href="./css/dashboard.css" rel="stylesheet" />
-    <link href="./css/profil.css" rel="stylesheet" />
+    <link href="./css/dashboard.css?v=<?= filemtime(__DIR__ . "/css/dashboard.css") ?>" rel="stylesheet" />
+    <link href="./css/profil.css?v=<?= filemtime(__DIR__ . "/css/profil.css") ?>" rel="stylesheet" />
 </head>
 
 <body<?= styleDuFond($utilisateur) ?>>

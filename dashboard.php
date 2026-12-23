@@ -52,6 +52,25 @@ if (isset($_FILES["fichier"])) {
     exit;
 }
 
+// ----- Suppression d'une affaire : seulement les siennes, après confirmation dans la page -----
+if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["supprimer"])) {
+    try {
+        $aSupprimer = chargerAffaire($userId, (int) $_POST["supprimer"]);
+
+        if ($aSupprimer !== null && supprimerAffaire($userId, (int) $aSupprimer["id"])) {
+            $_SESSION["message"] = "L'affaire « " . $aSupprimer["nom"] . " » a été supprimée.";
+        } else {
+            $_SESSION["erreur"] = "Cette affaire n'existe pas, ou elle n'est pas à vous.";
+        }
+    } catch (PDOException $e) {
+        error_log($e->getMessage());
+        $_SESSION["erreur"] = "L'affaire n'a pas pu être supprimée.";
+    }
+
+    header("Location: dashboard.php");
+    exit;
+}
+
 // ----- Affichage : les affaires du compte, et celle qui est ouverte -----
 
 $erreur = $_SESSION["erreur"] ?? "";
@@ -62,14 +81,17 @@ unset($_SESSION["erreur"], $_SESSION["message"], $_SESSION["info"]);
 $affaires = [];
 $affaire = null;
 $utilisateur = null;   // le compte : son prénom, son nom et son fond d'écran
+$voitTout = false;     // un gestionnaire : les affaires de tous les comptes
 
 try {
     $utilisateur = chargerUtilisateur($userId);
-    $affaires = listerAffaires($userId);
+    // Le rôle est relu en base, pas dans la session : un changement de rôle s'applique tout de suite.
+    $voitTout = voitToutesLesAffaires($utilisateur);
+    $affaires = listerAffaires($userId, $voitTout);
 
     // L'affaire demandée dans l'adresse, sinon la plus récente.
     $id = (int) ($_GET["affaire"] ?? ($affaires[0]["id"] ?? 0));
-    $affaire = $id > 0 ? chargerAffaire($userId, $id) : null;
+    $affaire = $id > 0 ? chargerAffaire($userId, $id, $voitTout) : null;
 } catch (PDOException $e) {
     error_log($e->getMessage());
     $erreur = "La base de données est indisponible.";
@@ -453,6 +475,8 @@ function afficherSaisieAvancement(array $avancement)
 {
     $pourcent = (float) $avancement["pourcent"];
     $valeur = rtrim(rtrim(number_format($pourcent, 2, ".", ""), "0"), ".");
+    // L'affaire d'un autre compte (vue par un gestionnaire) : l'avancement se lit, il ne se modifie pas.
+    $bloque = empty($avancement["lecture"]) ? "" : " disabled";
 
     echo '<section class="avancement' . ($pourcent >= 100 ? " finie" : "") . '"';
     echo ' data-affaire="' . (int) $avancement["affaire"] . '"';
@@ -462,17 +486,17 @@ function afficherSaisieAvancement(array $avancement)
 
     // En tête : le titre, et à droite l'état de l'enregistrement.
     echo '<div class="avancement-tete">';
-    echo "<h3>Avancement du groupe</h3>";
+    echo "<h3>Avancement du groupe" . ($bloque !== "" ? " <small>lecture seule</small>" : "") . "</h3>";
     echo '<span class="etat" role="status"></span>';
     echo "</div>";
 
     // Le pourcentage en grand, à côté du curseur.
     echo '<div class="saisie">';
     echo '<label class="grand-pourcent">';
-    echo '<input type="number" min="0" max="100" step="1" value="' . $valeur . '" aria-label="Avancement en pourcentage">';
+    echo '<input type="number" min="0" max="100" step="1" value="' . $valeur . '" aria-label="Avancement en pourcentage"' . $bloque . '>';
     echo "<span>%</span>";
     echo "</label>";
-    echo '<input type="range" min="0" max="100" step="1" value="' . $valeur . '" aria-label="Avancement du groupe">';
+    echo '<input type="range" min="0" max="100" step="1" value="' . $valeur . '" aria-label="Avancement du groupe"' . $bloque . '>';
     echo "</div>";
 
     // Les raccourcis, puis ce que ça représente en euros.
@@ -480,7 +504,7 @@ function afficherSaisieAvancement(array $avancement)
     echo '<div class="raccourcis" role="group" aria-label="Raccourcis">';
 
     foreach ([0, 25, 50, 75, 100] as $raccourci) {
-        echo '<button type="button" data-valeur="' . $raccourci . '"' . ($pourcent == $raccourci ? ' class="choisi"' : "") . ">";
+        echo '<button type="button" data-valeur="' . $raccourci . '"' . ($pourcent == $raccourci ? ' class="choisi"' : "") . $bloque . ">";
         echo $raccourci . " %</button>";
     }
 
@@ -598,7 +622,7 @@ $total = $ensemble["totaux"]["total"] ?? null;
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Suivi affaire - dashboard</title>
     <link href="./favicon.ico" rel="icon" />
-    <link href="./css/dashboard.css" rel="stylesheet" />
+    <link href="./css/dashboard.css?v=<?= filemtime(__DIR__ . "/css/dashboard.css") ?>" rel="stylesheet" />
 </head>
 
 <body<?= styleDuFond($utilisateur) ?>>
@@ -635,17 +659,19 @@ $total = $ensemble["totaux"]["total"] ?? null;
         </div>
     </header>
 
-    <?php if ($erreur !== ""): ?>
-        <p class="message message-erreur" role="alert"><?= htmlspecialchars($erreur) ?></p>
-    <?php endif; ?>
-
-    <?php if ($message !== ""): ?>
-        <p class="message message-ok" role="status"><?= htmlspecialchars($message) ?></p>
-    <?php endif; ?>
-
-    <?php if ($info !== ""): ?>
-        <p class="message message-info" role="status"><?= htmlspecialchars($info) ?></p>
-    <?php endif; ?>
+    <!-- Les messages du haut de page : chacun se ferme avec sa croix. -->
+    <?php foreach ([["erreur", "alert", $erreur], ["ok", "status", $message], ["info", "status", $info]] as [$sorte, $roleAria, $texte]): ?>
+        <?php if ($texte !== ""): ?>
+            <p class="message message-<?= $sorte ?>" role="<?= $roleAria ?>">
+                <span><?= htmlspecialchars($texte) ?></span>
+                <button type="button" class="fermer-message" aria-label="Fermer le message">
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                        <path d="m5 5 10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                    </svg>
+                </button>
+            </p>
+        <?php endif; ?>
+    <?php endforeach; ?>
 
     <main class="volets">
         <!-- Volet 1 : les affaires enregistrées sur le compte. -->
@@ -660,19 +686,29 @@ $total = $ensemble["totaux"]["total"] ?? null;
                 </label>
             </form>
 
-            <h2>Mes affaires <small><?= count($affaires) ?></small></h2>
+            <h2><?= $voitTout ? "Toutes les affaires" : "Mes affaires" ?> <small><?= count($affaires) ?></small></h2>
 
             <?php if (empty($affaires)): ?>
                 <p class="discret">Aucune affaire pour l'instant. Importez un fichier JSON : il sera enregistré sur votre compte.</p>
             <?php endif; ?>
 
             <?php foreach ($affaires as $ligne): ?>
+                <div class="affaire-ligne">
                 <a href="?affaire=<?= (int) $ligne["id"] ?>"
                     class="affaire<?= $affaire !== null && $ligne["id"] === $affaire["id"] ? " choisi" : "" ?>">
                     <strong><?= htmlspecialchars($ligne["nom"]) ?></strong>
                     <span><?= htmlspecialchars(implode(" · ", array_filter([$ligne["reference"], $ligne["client"]]))) ?></span>
-                    <span class="discret">importée le <?= date("d/m/Y", strtotime($ligne["importe_le"])) ?></span>
+                    <span class="discret">importée le <?= date("d/m/Y", strtotime($ligne["importe_le"])) ?><?= $voitTout && (int) $ligne["user_id"] !== $userId ? " par " . htmlspecialchars($ligne["deposant"]) : "" ?></span>
                 </a>
+                <?php if ((int) $ligne["user_id"] === $userId): ?>
+                    <button type="button" class="supprimer-affaire" data-id="<?= (int) $ligne["id"] ?>"
+                        data-nom="<?= htmlspecialchars($ligne["nom"]) ?>" title="Supprimer cette affaire" aria-label="Supprimer l'affaire <?= htmlspecialchars($ligne["nom"]) ?>">
+                        <svg viewBox="0 0 20 20" aria-hidden="true">
+                            <path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6M8.5 9v4.5M11.5 9v4.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </button>
+                <?php endif; ?>
+                </div>
             <?php endforeach; ?>
         </nav>
 
@@ -772,6 +808,7 @@ $total = $ensemble["totaux"]["total"] ?? null;
                         "groupe" => idDuGroupe($element, $e),
                         "pourcent" => $avancements[idDuGroupe($element, $e)] ?? 0,
                         "poids" => prixDuGroupe($element),
+                        "lecture" => (int) $affaire["user_id"] !== $userId,
                         "part" => $prixTotal > 0 ? prixDuGroupe($element) / $prixTotal * 100 : 0,
                     ]);
                 }
@@ -780,7 +817,38 @@ $total = $ensemble["totaux"]["total"] ?? null;
         </section>
     </main>
 
+    <!-- La confirmation avant de supprimer une affaire. -->
+    <dialog id="suppression" aria-labelledby="suppression-titre">
+        <form method="POST" action="dashboard.php">
+            <h2 id="suppression-titre">Supprimer cette affaire ?</h2>
+            <p>L'affaire « <strong></strong> » et ses avancements seront supprimés définitivement.</p>
+            <input type="hidden" name="supprimer">
+            <div class="suppression-actions">
+                <button type="button" class="bouton-annuler">Annuler</button>
+                <button type="submit" class="bouton-danger">Supprimer</button>
+            </div>
+        </form>
+    </dialog>
+
     <script>
+        // La corbeille d'une affaire ouvre la confirmation ; c'est elle qui envoie la suppression.
+        const suppression = document.getElementById("suppression");
+
+        document.querySelectorAll(".supprimer-affaire").forEach((corbeille) => {
+            corbeille.addEventListener("click", () => {
+                suppression.querySelector("strong").textContent = corbeille.dataset.nom;
+                suppression.querySelector("input").value = corbeille.dataset.id;
+                suppression.showModal();
+            });
+        });
+
+        suppression.querySelector(".bouton-annuler").addEventListener("click", () => suppression.close());
+
+        // La croix d'un message du haut de page le retire.
+        document.querySelectorAll(".fermer-message").forEach((croix) => {
+            croix.addEventListener("click", () => croix.closest(".message").remove());
+        });
+
         // L'import part dès qu'un fichier est choisi.
         document.querySelector("#import input").addEventListener("change", (e) => e.target.form.submit());
 

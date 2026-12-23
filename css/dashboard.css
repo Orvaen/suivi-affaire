@@ -214,6 +214,39 @@ small {
     border-radius: 4px;
 }
 
+.message {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.message > span {
+    flex: 1;
+}
+
+.fermer-message {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+}
+
+.fermer-message:hover {
+    background: rgb(0 0 0 / 8%);
+}
+
+.fermer-message svg {
+    width: 16px;
+    height: 16px;
+}
+
 .message-erreur {
     background: #fdf3f4;
     border-color: #eeacb2;
@@ -325,6 +358,104 @@ small {
 
 .affaire.choisi {
     background: var(--bleu-clair);
+}
+
+/* Une affaire et sa corbeille, qui n'apparaît qu'au survol de la ligne (ou au clavier). */
+.affaire-ligne {
+    position: relative;
+}
+
+.supprimer-affaire {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--discret);
+    cursor: pointer;
+    opacity: 0;
+}
+
+.affaire-ligne:hover .supprimer-affaire,
+.supprimer-affaire:focus-visible {
+    opacity: 1;
+}
+
+.supprimer-affaire:hover {
+    background: #fdf3f4;
+    color: #b10e1c;
+}
+
+.supprimer-affaire svg {
+    width: 18px;
+    height: 18px;
+}
+
+.affaire-ligne .affaire strong {
+    padding-right: 28px;
+}
+
+/* La fenêtre de confirmation. */
+#suppression {
+    width: min(420px, calc(100vw - 28px));
+    padding: 24px;
+    border: 0;
+    border-radius: 8px;
+    box-shadow: 0 8px 32px rgb(0 0 0 / 40%);
+    color: var(--texte);
+}
+
+#suppression::backdrop {
+    background: rgb(0 0 0 / 50%);
+}
+
+#suppression h2 {
+    margin: 0 0 8px;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+#suppression p {
+    margin: 0;
+}
+
+.suppression-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 20px;
+}
+
+.suppression-actions button {
+    height: 34px;
+    padding: 0 20px;
+    border: 1px solid var(--trait);
+    border-radius: 4px;
+    background: #fff;
+    color: var(--texte);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.suppression-actions .bouton-annuler:hover {
+    background: var(--survol);
+}
+
+.suppression-actions .bouton-danger {
+    border-color: #b10e1c;
+    background: #b10e1c;
+    color: #fff;
+}
+
+.suppression-actions .bouton-danger:hover {
+    background: #960b18;
 }
 
 /* Les volets : des cartes blanches posées sur l'image. */

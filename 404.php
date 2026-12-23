@@ -18,8 +18,8 @@ $connecte = isset($_SESSION["user_id"]);
     <title>Suivi affaire - page introuvable</title>
     <!-- Des adresses qui commencent par « / » : la page peut s'afficher pour n'importe quelle adresse. -->
     <link href="/favicon.ico" rel="icon" />
-    <link href="/css/dashboard.css" rel="stylesheet" />
-    <link href="/css/404.css" rel="stylesheet" />
+    <link href="/css/dashboard.css?v=<?= filemtime(__DIR__ . "/css/dashboard.css") ?>" rel="stylesheet" />
+    <link href="/css/404.css?v=<?= filemtime(__DIR__ . "/css/404.css") ?>" rel="stylesheet" />
 </head>
 
 <body>

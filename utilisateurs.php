@@ -118,9 +118,9 @@ $roleChoisi = $saisie["role"] ?? ROLE_PAR_DEFAUT;
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Suivi affaire - utilisateurs</title>
     <link href="./favicon.ico" rel="icon" />
-    <link href="./css/dashboard.css" rel="stylesheet" />
-    <link href="./css/profil.css" rel="stylesheet" />
-    <link href="./css/utilisateurs.css" rel="stylesheet" />
+    <link href="./css/dashboard.css?v=<?= filemtime(__DIR__ . "/css/dashboard.css") ?>" rel="stylesheet" />
+    <link href="./css/profil.css?v=<?= filemtime(__DIR__ . "/css/profil.css") ?>" rel="stylesheet" />
+    <link href="./css/utilisateurs.css?v=<?= filemtime(__DIR__ . "/css/utilisateurs.css") ?>" rel="stylesheet" />
 </head>
 
 <body<?= styleDuFond($utilisateur) ?>>

@@ -71,7 +71,7 @@ $base->exec(
 );
 
 $base->exec(
-    "INSERT INTO roles (nom) VALUES ('admin'), ('utilisateur')
+    "INSERT INTO roles (nom) VALUES ('admin'), ('utilisateur'), ('gestionnaire')
      ON CONFLICT (nom) DO NOTHING"
 );
 
